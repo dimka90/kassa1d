@@ -141,6 +141,31 @@ export function summarizeChains(tokens: OneClickToken[]): ChainGroupSummary[] {
     byChain.set(t.blockchain, arr);
   }
   const priority = ['btc', 'eth', 'sol', 'base', 'arb', 'op', 'pol', 'bsc', 'zec', 'tron', 'sui', 'ton', 'near', 'stellar', 'xrp'];
+  const symbolPriority = [
+    'USDC',
+    'USDT',
+    'BTC',
+    'ETH',
+    'SOL',
+    'TRX',
+    'TON',
+    'XLM',
+    'ZEC',
+    'SUI',
+    'NEAR',
+    'BNB',
+    'POL',
+    'AVAX',
+    'XRP',
+    'ARB',
+    'OP',
+    'ADA',
+    'LTC',
+    'APT',
+    'DAI',
+    'WBTC',
+    'WETH',
+  ];
   return Array.from(byChain.entries())
     .sort(([a], [b]) => {
       const ia = priority.indexOf(a);
@@ -150,12 +175,25 @@ export function summarizeChains(tokens: OneClickToken[]): ChainGroupSummary[] {
       if (ib !== -1) return 1;
       return a.localeCompare(b);
     })
-    .map(([id, list]) => ({
-      id,
-      label: getChainLabel(id),
-      tokenCount: list.length,
-      sampleSymbols: Array.from(new Set(list.map((x) => x.symbol))).slice(0, 4),
-    }));
+    .map(([id, list]) => {
+      const unique = Array.from(new Set(list.map((x) => x.symbol))).filter(
+        (s) => !s.startsWith('$')
+      );
+      unique.sort((a, b) => {
+        const ia = symbolPriority.indexOf(a.toUpperCase());
+        const ib = symbolPriority.indexOf(b.toUpperCase());
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
+      });
+      return {
+        id,
+        label: getChainLabel(id),
+        tokenCount: list.length,
+        sampleSymbols: unique.slice(0, 3),
+      };
+    });
 }
 
 export function validateOriginRefundAddress(blockchain: string, addr: string): boolean {

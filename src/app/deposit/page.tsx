@@ -76,25 +76,35 @@ const FEATURED_ORDER = [
 ];
 const AMOUNT_PRESETS = ['10', '25', '50', '100'];
 
-function shortChainBadge(id: string): string {
-  const map: Record<string, string> = {
-    sol: 'SOL',
-    base: 'BASE',
-    btc: 'BTC',
-    eth: 'ETH',
-    arb: 'ARB',
-    op: 'OP',
-    pol: 'POL',
-    bsc: 'BNB',
-    tron: 'TRX',
-    ton: 'TON',
-    sui: 'SUI',
-    zec: 'ZEC',
-    near: 'NEAR',
-    stellar: 'XLM',
-    xrp: 'XRP',
-  };
-  return map[id] || id.slice(0, 4).toUpperCase();
+function chainBadgeMeta(id: string): { letter: string; bgVar: string; fgVar: string } {
+  switch (id) {
+    case 'base':
+      return { letter: 'B', bgVar: 'var(--color-chain-base)', fgVar: 'var(--color-light)' };
+    case 'sol':
+      return { letter: 'S', bgVar: 'var(--color-chain-sol)', fgVar: 'var(--color-light)' };
+    case 'eth':
+      return { letter: 'E', bgVar: 'var(--color-chain-eth)', fgVar: 'var(--color-light)' };
+    case 'btc':
+      return { letter: 'B', bgVar: 'var(--color-chain-btc)', fgVar: 'var(--color-ink)' };
+    case 'arb':
+      return { letter: 'A', bgVar: 'var(--color-chain-arb)', fgVar: 'var(--color-ink)' };
+    case 'zec':
+      return { letter: 'Z', bgVar: 'var(--color-chain-zec)', fgVar: 'var(--color-ink)' };
+    case 'stellar':
+      return { letter: 'X', bgVar: 'var(--color-chain-xlm)', fgVar: 'var(--color-light)' };
+    default:
+      return {
+        letter: (id[0] || 'C').toUpperCase(),
+        bgVar: 'var(--color-accent-soft)',
+        fgVar: 'var(--color-accent-deep)',
+      };
+  }
+}
+
+function formatReceiveNoid(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '0';
+  if (amount >= 1) return formatCleanNumber(amount, 2);
+  return formatCleanNumber(amount, 4);
 }
 
 function DepositWorkspace() {
@@ -223,10 +233,11 @@ function DepositWorkspace() {
 
   const selectedToken = chainTokens.find((t) => t.assetId === selectedAssetId) || chainTokens[0];
   const activeChainObj = chains.find((c) => c.id === selectedChain);
-  const chainName = activeChainObj?.label || shortChainBadge(selectedChain);
+  const chainName = activeChainObj?.label || selectedChain.toUpperCase();
+  const activeBadge = chainBadgeMeta(selectedChain);
   const destValid = isValidParano1dAddress(destinationAddress);
 
-  // Auto-calculate live rate when chain, token, or amount changes
+  // Auto-calculate live rate cleanly when chain, token, or amount changes
   useEffect(() => {
     if (!selectedToken || !destValid || !amountIn || Number(amountIn) <= 0 || activeDeposit) return;
     let cancelled = false;
@@ -325,21 +336,20 @@ function DepositWorkspace() {
 
   return (
     <div className="kassa-container audit-shell">
-      <div className="mx-auto max-w-[540px]">
-        {/* Centered Compact Heading (Nogah / Minisend rhythm) */}
+      <div className="mx-auto max-w-[520px]">
         <div className="text-center">
           <h1 className="!text-4xl sm:!text-5xl">Add NOID</h1>
           <p className="mt-3 text-base text-[var(--color-muted)]">
-            Deposit from any of {chains.length || 39} networks straight into your Kassa1d wallet.
+            Deposit from {chains.length || 39} networks straight into your Kassa1d wallet.
           </p>
         </div>
 
         {tokenError ? <div className="dusk-alert-error mt-6">{tokenError}</div> : null}
 
-        {/* Single Centered Deposit Card */}
-        <section className="dusk-panel mt-7 space-y-5 p-6 sm:p-7">
+        {/* Elevated Studio Deposit Sheet */}
+        <section className="mt-8 rounded-[28px] bg-[var(--color-card)] p-6 shadow-[var(--shadow-card)] sm:p-8 space-y-5">
           {activeDeposit?.depositAddress ? (
-            /* Step 2: Clean Deposit QR + Address Screen */
+            /* Step 2: Live Deposit QR + Address */
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <button
@@ -358,7 +368,7 @@ function DepositWorkspace() {
                 </span>
               </div>
 
-              <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 text-center">
+              <div className="rounded-2xl bg-[var(--color-paper-2)] p-4 text-center">
                 <p className="text-xs text-[var(--color-muted)]">
                   Send exactly on {activeDeposit.originChainLabel}
                 </p>
@@ -366,7 +376,7 @@ function DepositWorkspace() {
                   {formatCleanNumber(activeDeposit.amountInFormatted)} {activeDeposit.originSymbol}
                 </p>
                 <p className="mt-1 text-xs text-[var(--color-accent-deep)]">
-                  Delivers about {formatCleanNumber(activeDeposit.estimatedNoidOut)} NOID to{' '}
+                  Delivers about {formatReceiveNoid(activeDeposit.estimatedNoidOut)} NOID to{' '}
                   {shortParano1dAddress(activeDeposit.destinationParano1dAddress, 5)}
                 </p>
               </div>
@@ -379,7 +389,7 @@ function DepositWorkspace() {
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-3">
                   <p className="font-mono text-xs break-all text-[var(--color-ink)]">
                     {activeDeposit.depositAddress}
@@ -423,15 +433,13 @@ function DepositWorkspace() {
               </div>
             </div>
           ) : (
-            /* Step 1: Clean Single-Column Swap / Deposit Composer */
+            /* Step 1: Clean Studio Swap Composer */
             <>
-              {/* Network Dropdown Picker (Replaces the 18-tile grid map) */}
+              {/* 1. Network Picker */}
               <div ref={pickerRef} className="relative space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[var(--color-muted)]">From network</span>
-                  <span className="text-xs text-[var(--color-muted)]">
-                    {chains.length || 39} networks live
-                  </span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-[var(--color-ink-2)]">From network</span>
+                  <span className="text-[var(--color-muted)]">{chains.length || 39} supported</span>
                 </div>
 
                 <button
@@ -439,11 +447,15 @@ function DepositWorkspace() {
                   onClick={() => setPickerOpen((v) => !v)}
                   aria-expanded={pickerOpen}
                   aria-haspopup="listbox"
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-paper)] px-4 py-3 text-left transition cursor-pointer hover:border-[var(--color-accent)]"
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-3 text-left transition cursor-pointer hover:border-[var(--color-rule-2)]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] font-mono text-xs font-bold text-[var(--color-accent-deep)]">
-                      {shortChainBadge(selectedChain)}
+                    <span
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                      style={{ background: activeBadge.bgVar, color: activeBadge.fgVar }}
+                      aria-hidden="true"
+                    >
+                      {activeBadge.letter}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[var(--color-ink)]">
@@ -451,8 +463,8 @@ function DepositWorkspace() {
                       </p>
                       <p className="truncate text-xs text-[var(--color-muted)]">
                         {activeChainObj && activeChainObj.sampleSymbols.length > 0
-                          ? activeChainObj.sampleSymbols.slice(0, 3).join(', ')
-                          : 'Select network'}
+                          ? activeChainObj.sampleSymbols.join(', ')
+                          : 'USDC, USDT'}
                       </p>
                     </div>
                   </div>
@@ -464,7 +476,6 @@ function DepositWorkspace() {
                   />
                 </button>
 
-                {/* Quick Top-5 Network Pills */}
                 {quickChains.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {quickChains.map((c) => {
@@ -497,9 +508,8 @@ function DepositWorkspace() {
                   </div>
                 ) : null}
 
-                {/* Searchable Dropdown List of All 39 Networks */}
                 {pickerOpen ? (
-                  <div className="absolute left-0 right-0 top-[76px] z-30 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-card)] p-2.5 shadow-[var(--shadow-card)]">
+                  <div className="absolute left-0 right-0 top-[76px] z-30 rounded-2xl bg-[var(--color-card)] p-2.5 shadow-[var(--shadow-card)]">
                     <div className="relative">
                       <Search
                         aria-hidden="true"
@@ -510,8 +520,8 @@ function DepositWorkspace() {
                         autoFocus
                         value={chainQuery}
                         onChange={(e) => setChainQuery(e.target.value)}
-                        placeholder="Search all 39 networks…"
-                        aria-label="Search all 39 networks"
+                        placeholder="Search networks…"
+                        aria-label="Search supported networks"
                         className="kassa-input !min-h-[42px] !pl-10 !text-sm"
                       />
                     </div>
@@ -522,6 +532,7 @@ function DepositWorkspace() {
                     >
                       {sortedChains.map((c) => {
                         const isSelected = c.id === selectedChain;
+                        const badge = chainBadgeMeta(c.id);
                         return (
                           <button
                             key={c.id}
@@ -541,8 +552,12 @@ function DepositWorkspace() {
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className="inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-paper-2)] font-mono text-xs font-bold text-[var(--color-ink)]">
-                                {shortChainBadge(c.id)}
+                              <span
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                                style={{ background: badge.bgVar, color: badge.fgVar }}
+                                aria-hidden="true"
+                              >
+                                {badge.letter}
                               </span>
                               <span className="truncate text-sm font-medium">{c.label}</span>
                             </div>
@@ -563,118 +578,127 @@ function DepositWorkspace() {
                 ) : null}
               </div>
 
-              {/* Tactile "You send" Amount + Token Box */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-                  <label htmlFor="deposit-amount" className="font-medium text-[var(--color-ink-2)]">
-                    Amount to send
-                  </label>
-                  <span>
-                    {quote ? `About $${quote.estimatedUsd.toFixed(2)} USD` : chainName}
-                  </span>
-                </div>
+              {/* 2. Connected Send -> Receive Pair */}
+              <div className="space-y-2">
+                {/* Send Box */}
+                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label htmlFor="deposit-amount" className="font-medium text-[var(--color-ink-2)]">
+                      You send
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {AMOUNT_PRESETS.map((preset) => {
+                        const active = amountIn === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setAmountIn(preset)}
+                            className={`rounded-full px-2.5 py-0.5 font-mono-fig text-xs font-medium transition cursor-pointer ${
+                              active
+                                ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                                : 'text-[var(--color-muted)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-card)] px-4 py-2.5 transition-colors focus-within:border-[var(--color-accent)]">
-                  <input
-                    id="deposit-amount"
-                    type="number"
-                    inputMode="decimal"
-                    min="0.0001"
-                    step="any"
-                    value={amountIn}
-                    onChange={(e) => setAmountIn(e.target.value)}
-                    placeholder="Enter amount"
-                    className="font-mono-fig w-full min-w-0 bg-transparent text-2xl font-bold text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none"
-                  />
+                  <div className="flex items-center gap-2.5 rounded-xl border border-[var(--color-rule-2)] bg-[var(--color-card)] px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-accent)]">
+                    <input
+                      id="deposit-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min="0.0001"
+                      step="any"
+                      value={amountIn}
+                      onChange={(e) => setAmountIn(e.target.value)}
+                      placeholder="0"
+                      className="font-mono-fig w-full min-w-0 bg-transparent text-2xl font-bold text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none"
+                    />
 
-                  <select
-                    aria-label={`Select token on ${chainName}`}
-                    value={selectedToken?.assetId || ''}
-                    onChange={(e) => setSelectedAssetId(e.target.value)}
-                    className="shrink-0 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] cursor-pointer"
-                  >
-                    {chainTokens.map((t) => (
-                      <option key={t.assetId} value={t.assetId}>
-                        {t.symbol}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Preset Quick Amounts */}
-                <div className="flex flex-wrap gap-1.5">
-                  {AMOUNT_PRESETS.map((preset) => {
-                    const active = amountIn === preset;
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setAmountIn(preset)}
-                        className={`rounded-full border px-3 py-1 font-mono-fig text-xs font-medium transition cursor-pointer ${
-                          active
-                            ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
-                            : 'border-[var(--color-rule)] bg-[var(--color-card)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                        }`}
+                    {/* Custom-styled Token Dropdown */}
+                    <div className="relative shrink-0">
+                      <select
+                        aria-label={`Select token on ${chainName}`}
+                        value={selectedToken?.assetId || ''}
+                        onChange={(e) => setSelectedAssetId(e.target.value)}
+                        className="appearance-none rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] py-1.5 pl-3.5 pr-8 text-sm font-semibold text-[var(--color-ink)] cursor-pointer hover:border-[var(--color-rule-2)] focus:outline-none"
                       >
-                        {preset} {selectedToken?.symbol || ''}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        {chainTokens.map((t) => (
+                          <option key={t.assetId} value={t.assetId}>
+                            {t.symbol}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-muted)]"
+                      />
+                    </div>
+                  </div>
 
-              {/* Subtle Flow Arrow Divider */}
-              <div className="flex justify-center -my-2">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-card)] text-[var(--color-muted)]"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </span>
-              </div>
-
-              {/* Clean "You receive" Box */}
-              <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4">
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-                  <span className="font-medium">
-                    {quoteLoading ? 'Updating live rate…' : 'You receive'}
-                  </span>
-                  <span>
-                    {quote ? `~${quote.timeEstimateSeconds}s arrival` : 'Parano1d Mainnet'}
-                  </span>
-                </div>
-
-                <div className="mt-1.5 flex items-baseline justify-between gap-3">
-                  <p className="font-mono-fig text-3xl font-bold text-[var(--color-accent-hi)]">
-                    {quote ? formatCleanNumber(quote.estimatedNoidOut) : '…'}
+                  <p className="text-xs text-[var(--color-muted)]">
+                    {quote ? `About $${quote.estimatedUsd.toFixed(2)} USD on ${chainName}` : chainName}
                   </p>
-                  <span className="rounded-full bg-[var(--color-accent-soft)] px-3 py-1 font-mono text-xs font-semibold text-[var(--color-accent-deep)]">
-                    NOID
+                </div>
+
+                {/* Centered Clean Box-to-Box Connector */}
+                <div className="relative z-10 -my-3.5 flex justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-card)] text-[var(--color-accent-deep)]"
+                  >
+                    <ArrowDown className="h-4 w-4" />
                   </span>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-3 text-xs">
-                  <span className="text-[var(--color-muted)]">
-                    To:{' '}
+                {/* Receive Box */}
+                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 pt-5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+                    <span className="font-medium">
+                      {quoteLoading ? 'Updating live rate…' : 'You receive'}
+                    </span>
+                    <span>
+                      {quote ? `~${quote.timeEstimateSeconds}s arrival` : 'Parano1d Mainnet'}
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex items-baseline justify-between gap-3">
+                    <p className="font-mono-fig text-3xl font-bold text-[var(--color-accent-hi)]">
+                      {quote ? formatReceiveNoid(quote.estimatedNoidOut) : '…'}
+                    </p>
+                    <span className="rounded-full bg-[var(--color-accent-soft)] px-3 py-1 font-mono text-xs font-semibold text-[var(--color-accent-deep)]">
+                      NOID
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] pt-3 text-xs">
+                    <span className="text-[var(--color-muted)]">
+                      To:{' '}
+                      <button
+                        type="button"
+                        onClick={() => setWalletDrawerOpen(true)}
+                        className="font-mono font-medium text-[var(--color-ink)] cursor-pointer hover:underline"
+                      >
+                        {showCustomDest
+                          ? customDestination
+                            ? shortParano1dAddress(customDestination, 5)
+                            : 'Custom address'
+                          : `My wallet (${shortParano1dAddress(ownWallet, 4)})`}
+                      </button>
+                    </span>
                     <button
                       type="button"
-                      onClick={() => setWalletDrawerOpen(true)}
-                      className="font-mono font-medium text-[var(--color-ink)] cursor-pointer hover:underline"
+                      onClick={() => setShowCustomDest((v) => !v)}
+                      className="font-medium text-[var(--color-accent-deep)] cursor-pointer hover:underline"
                     >
-                      {showCustomDest
-                        ? customDestination
-                          ? shortParano1dAddress(customDestination, 5)
-                          : 'Custom address'
-                        : `My wallet (${shortParano1dAddress(ownWallet, 4)})`}
+                      {showCustomDest ? 'Use my wallet' : 'Change'}
                     </button>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomDest((v) => !v)}
-                    className="font-medium text-[var(--color-accent-deep)] cursor-pointer hover:underline"
-                  >
-                    {showCustomDest ? 'Use my wallet' : 'Change'}
-                  </button>
+                  </div>
                 </div>
               </div>
 
@@ -705,7 +729,7 @@ function DepositWorkspace() {
                 </div>
               ) : null}
 
-              {/* Quiet Collapsible Refund Address (Exact Nogah Pattern) */}
+              {/* Quiet Collapsible Refund Address */}
               <div>
                 <button
                   type="button"
@@ -741,15 +765,13 @@ function DepositWorkspace() {
                 disabled={depositBusy || !destValid || !selectedToken}
                 className="btn btn--primary w-full"
               >
-                <span>
-                  {depositBusy ? 'Preparing address…' : `Continue with ${chainName}`}
-                </span>
+                <span>{depositBusy ? 'Preparing address…' : `Continue with ${chainName}`}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
               {quote ? (
                 <p className="text-center text-xs text-[var(--color-muted)]">
-                  Live rate: 1 NOID = ${quote.noidUsdRate.toFixed(4)} USD
+                  1 NOID = ${quote.noidUsdRate.toFixed(4)} USD
                 </p>
               ) : null}
             </>
