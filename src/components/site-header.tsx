@@ -9,54 +9,26 @@ import { KassaLogo } from './kassa-logo';
 
 const NAV_ITEMS = [
   { href: '/deposit', label: 'Deposit' },
-  { href: '/escrow', label: 'Pruv Escrow' },
+  { href: '/escrow', label: 'Escrow' },
   { href: '/verify', label: 'Verify' },
-  { href: '/vault', label: 'PQ Vault' },
-  { href: '/store/kola-studio', label: 'Storefront' },
+  { href: '/vault', label: 'Vault' },
 ];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const isMerchantMode =
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/escrow') ||
-    pathname.startsWith('/vault') ||
-    pathname.startsWith('/till');
-
   return (
     <header className="kassa-header-wrap">
       <div className="kassa-pill-nav">
-        <div className="flex items-center gap-4">
-          <Link href="/" aria-label={`${BRAND.name} home`} className="kassa-wordmark">
-            <KassaLogo size={30} />
-            <span className="kassa-wordmark-text">{BRAND.name}</span>
-          </Link>
-
-          <div className="kassa-mode-switch" role="navigation" aria-label="Experience mode">
-            <Link
-              href="/deposit"
-              data-active={!isMerchantMode}
-              className="kassa-mode-btn"
-            >
-              Buyers
-            </Link>
-            <Link
-              href="/dashboard"
-              data-active={isMerchantMode}
-              className="kassa-mode-btn"
-            >
-              Merchants
-            </Link>
-          </div>
-        </div>
+        <Link href="/" aria-label={`${BRAND.name} home`} className="kassa-wordmark">
+          <KassaLogo size={30} />
+          <span className="kassa-wordmark-text">{BRAND.name}</span>
+        </Link>
 
         <nav className="kassa-nav" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
-            const active =
-              pathname === item.href ||
-              (item.href.startsWith('/store') && pathname.startsWith('/store'));
+            const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
@@ -73,9 +45,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Link href="/dashboard" className="btn btn--nav hidden sm:inline-flex">
             <span>Launch Store</span>
-            <span className="btn-nav-circle" aria-hidden="true">
-              <ArrowUpRight className="h-4 w-4" />
-            </span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
 
           <button
@@ -95,9 +65,13 @@ export function SiteHeader() {
       </div>
 
       {open ? (
-        <div className="lg:hidden pointer-events-auto mx-auto mt-2 max-w-[1120px] rounded-[24px] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 shadow-2xl">
+        <div className="lg:hidden pointer-events-auto mx-auto mt-2 max-w-[920px] rounded-[24px] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 shadow-2xl">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            {[...NAV_ITEMS, { href: '/dashboard', label: 'Merchant Studio' }].map((item) => (
+            {[
+              ...NAV_ITEMS,
+              { href: '/store/kola-studio', label: 'Demo Storefront' },
+              { href: '/dashboard', label: 'Launch Store' },
+            ].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

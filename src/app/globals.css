@@ -88,9 +88,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  max-width: 1120px;
+  max-width: 920px;
   margin-inline: auto;
-  min-height: 64px;
+  min-height: 60px;
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
   border-radius: var(--radius-pill);
   border: var(--rule-hair) solid var(--color-rule);
@@ -115,42 +115,10 @@
   line-height: 1;
 }
 
-.kassa-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2xs);
-  border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid var(--color-rule);
-  background: var(--color-paper-2);
-}
-
-.kassa-mode-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 var(--space-md);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-muted);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color var(--dur-short) var(--ease-out);
-}
-
-.kassa-mode-btn[data-active="true"] {
-  background: transparent;
-  color: var(--color-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--color-accent-deep);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.25em;
-}
-
 .kassa-nav {
   display: flex;
   align-items: center;
-  gap: var(--space-lg);
+  gap: var(--space-xl);
 }
 
 .kassa-nav-link {
@@ -205,8 +173,8 @@
 
 .btn--nav {
   min-height: 44px;
-  padding: 0 var(--space-xs) 0 var(--space-md);
-  gap: var(--space-sm);
+  padding: 0 var(--space-md);
+  gap: var(--space-xs);
   background: transparent;
   color: var(--color-ink);
   border-color: var(--color-rule-2);
@@ -215,17 +183,6 @@
 .btn--nav:hover {
   background: var(--color-paper-2);
   border-color: var(--color-ink);
-}
-
-.btn-nav-circle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid var(--color-ink);
-  color: var(--color-ink);
 }
 
 .btn--secondary {
@@ -891,7 +848,6 @@ textarea.kassa-input {
     margin-inline: auto;
   }
 
-  .kassa-mode-switch,
   .kassa-nav,
   .btn--nav {
     display: none;

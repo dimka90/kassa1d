@@ -33,6 +33,9 @@ export function SiteFooter() {
             <Link href="/vault" className="no-underline hover:text-[var(--color-accent)]">
               Parano1dX Vault
             </Link>
+            <Link href="/store/kola-studio" className="no-underline hover:text-[var(--color-accent)]">
+              Storefront
+            </Link>
             <Link href="/dashboard" className="no-underline hover:text-[var(--color-accent)]">
               Merchant Studio
             </Link>
