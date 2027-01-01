@@ -848,6 +848,163 @@ textarea.kassa-input {
   box-shadow: var(--shadow-card);
 }
 
+/* Dashboard & Merchant App Surfaces (Nogah calm structure + Kassa1d Velvet Indigo craft) */
+.dash-card {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-light);
+  box-shadow: var(--shadow-dash-card);
+}
+
+.dash-balance-hero {
+  position: relative;
+  padding: var(--space-lg);
+  background-color: var(--color-field);
+  background-image: radial-gradient(var(--color-dot-mint) 1.25px, transparent 1.25px);
+  background-size: 14px 14px;
+  color: var(--color-field-ink);
+}
+
+.dash-unit-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-field-track);
+}
+
+.dash-unit-opt {
+  border-radius: var(--radius-pill);
+  padding: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-field-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+
+.dash-unit-opt[aria-pressed="true"] {
+  background: var(--color-light);
+  color: var(--color-accent-deep);
+}
+
+.dash-hero-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  color: var(--color-field-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+
+.dash-hero-icon-btn:hover {
+  background: var(--color-field-chip);
+  color: var(--color-field-ink);
+}
+
+.dash-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid var(--color-field-chip-rule);
+  background: var(--color-field-chip);
+  padding: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-field-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+
+.dash-hero-chip:hover {
+  background: var(--color-field-chip-hover);
+  border-color: var(--color-field-chip-rule-hover);
+}
+
+.dash-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  padding: var(--space-md) var(--space-lg);
+  font-size: var(--text-sm);
+}
+
+.dash-action-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 20px;
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-light);
+  padding: var(--space-lg);
+  text-decoration: none;
+  box-shadow: var(--shadow-dash-tile);
+  transition:
+    transform var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+
+.dash-action-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-dash-tile-hover);
+}
+
+.dash-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-inner);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+
+.dash-action-tile:hover .dash-action-icon {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.dash-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-radius: var(--radius-inner);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  padding: var(--space-md);
+  text-decoration: none;
+  transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+
+.dash-activity-row:hover {
+  border-color: var(--color-rule-2);
+  background: var(--color-light);
+}
+
+@media (max-width: 40rem) {
+  .dash-balance-hero {
+    padding: var(--space-md);
+  }
+
+  .dash-info-row {
+    padding: var(--space-sm) var(--space-md);
+  }
+}
+
 @media (max-width: 64rem) {
   .hero-float-toast {
     display: none;

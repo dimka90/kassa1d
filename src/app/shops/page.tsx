@@ -125,8 +125,8 @@ function ShopsWorkspace() {
   }
 
   return (
-    <div className="kassa-container audit-shell">
-      <div className="mx-auto max-w-[840px] space-y-5">
+    <div className="kassa-container pt-6 pb-16">
+      <div className="mx-auto max-w-[920px] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Link
@@ -171,7 +171,7 @@ function ShopsWorkspace() {
           </div>
         ) : null}
 
-        <section className="rounded-[22px] border border-[var(--color-rule)] bg-[var(--color-card)] p-6 sm:p-7">
+        <section className="dash-card p-6 sm:p-7">
           {shopsLoading ? (
             <p className="py-6 text-sm text-[var(--color-muted)]">Loading storefronts…</p>
           ) : myShops.length === 0 ? (

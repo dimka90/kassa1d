@@ -79,8 +79,16 @@
   --color-well-accent-soft: oklch(92.5% 0.036 284);
   --color-card: oklch(99.3% 0.003 82);
   --color-scrim: oklch(12% 0.012 275 / 0.56);
+  --color-field-track: oklch(18% 0.04 284 / 0.28);
+  --color-field-chip: oklch(99.4% 0.003 82 / 0.14);
+  --color-field-chip-hover: oklch(99.4% 0.003 82 / 0.22);
+  --color-field-chip-rule: oklch(99.4% 0.003 82 / 0.24);
+  --color-field-chip-rule-hover: oklch(99.4% 0.003 82 / 0.38);
 
   --shadow-card: 0 20px 50px -24px oklch(15% 0.014 275 / 0.14);
+  --shadow-dash-card: 0 2px 6px -2px oklch(15% 0.014 275 / 0.05), 0 18px 40px -24px oklch(15% 0.014 275 / 0.14);
+  --shadow-dash-tile: 0 2px 6px -2px oklch(15% 0.014 275 / 0.05), 0 14px 28px -20px oklch(15% 0.014 275 / 0.12);
+  --shadow-dash-tile-hover: 0 6px 16px -6px oklch(47% 0.175 284 / 0.18), 0 18px 34px -20px oklch(47% 0.175 284 / 0.22);
   --shadow-nav: 0 12px 32px -16px oklch(15% 0.014 275 / 0.14);
   --shadow-stage: 0 28px 64px -28px oklch(44% 0.15 284 / 0.30);
   --shadow-device: 0 -10px 36px oklch(11% 0.008 260 / 0.30);

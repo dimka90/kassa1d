@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowUpRight,
   Check,
   ChevronRight,
   Copy,
   Eye,
   EyeOff,
   PlusCircle,
+  QrCode,
   ShieldCheck,
   Store,
   Vault,
@@ -77,39 +79,35 @@ function DashboardWorkspace() {
     : 'Today';
 
   return (
-    <div className="kassa-container audit-shell">
-      <div className="mx-auto max-w-[840px] space-y-5">
-        {/* 1. Balance & Status Card */}
-        <section className="overflow-hidden rounded-[22px] border border-[var(--color-rule)] bg-[var(--color-card)]">
-          <div className="p-6 sm:p-7">
+    <div className="kassa-container pt-6 pb-16">
+      <div className="mx-auto max-w-[920px] space-y-5">
+        {/* 1. Signature Velvet Indigo Balance Card + Crisp Hairline Info Rows */}
+        <section className="dash-card">
+          <div className="dash-balance-hero">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm text-[var(--color-muted)]">Available balance</p>
+              <p className="text-sm font-medium text-[var(--color-field-muted)]">
+                Available balance
+              </p>
 
               <div className="flex items-center gap-2">
                 <div
-                  className="inline-flex items-center rounded-full bg-[var(--color-paper-2)] p-1"
+                  className="dash-unit-switch"
                   role="group"
                   aria-label="Balance display currency"
                 >
                   <button
                     type="button"
+                    aria-pressed={displayUnit === 'USD'}
                     onClick={() => setDisplayUnit('USD')}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                      displayUnit === 'USD'
-                        ? 'bg-[var(--color-ink)] text-[var(--color-paper)]'
-                        : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-                    }`}
+                    className="dash-unit-opt"
                   >
                     USD
                   </button>
                   <button
                     type="button"
+                    aria-pressed={displayUnit === 'NOID'}
                     onClick={() => setDisplayUnit('NOID')}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                      displayUnit === 'NOID'
-                        ? 'bg-[var(--color-ink)] text-[var(--color-paper)]'
-                        : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-                    }`}
+                    className="dash-unit-opt"
                   >
                     NOID
                   </button>
@@ -119,7 +117,7 @@ function DashboardWorkspace() {
                   type="button"
                   onClick={() => setHideBalance((v) => !v)}
                   aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-muted)] cursor-pointer hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]"
+                  className="dash-hero-icon-btn"
                 >
                   {hideBalance ? (
                     <Eye className="h-4 w-4" aria-hidden="true" />
@@ -130,62 +128,67 @@ function DashboardWorkspace() {
               </div>
             </div>
 
-            <p className="font-editorial mt-2 text-4xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:text-5xl">
-              {formattedMainBalance}
-            </p>
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-editorial text-4xl font-bold tracking-tight tabular-nums text-[var(--color-field-ink)] sm:text-[52px] sm:leading-none">
+                  {formattedMainBalance}
+                </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-[var(--color-muted)]">Parano1d</span>
-              <span className="text-[var(--color-muted)]" aria-hidden="true">
-                ·
-              </span>
-              <span className="font-semibold tabular-nums text-[var(--color-ink)]">
-                {hideBalance ? '•• NOID' : `${formatCleanNumber(ownBalanceNoid, 2)} NOID`}
-              </span>
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-[var(--color-field-muted)]">Parano1d</span>
+                  <span className="text-[var(--color-field-muted)]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--color-field-ink)]">
+                    {hideBalance ? '•• NOID' : `${formatCleanNumber(ownBalanceNoid, 2)} NOID`}
+                  </span>
 
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(walletAddress);
-                  setCopiedAddr(true);
-                  setTimeout(() => setCopiedAddr(false), 1800);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:border-[var(--color-rule-2)]"
-              >
-                <span>{shortParano1dAddress(walletAddress, 5)}</span>
-                {copiedAddr ? (
-                  <Check className="h-3 w-3 text-[var(--color-success)]" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-3 w-3 text-[var(--color-muted)]" aria-hidden="true" />
-                )}
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(walletAddress);
+                      setCopiedAddr(true);
+                      setTimeout(() => setCopiedAddr(false), 1800);
+                    }}
+                    className="dash-hero-chip"
+                  >
+                    <span>{shortParano1dAddress(walletAddress, 5)}</span>
+                    {copiedAddr ? (
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3 w-3 opacity-80" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
               <button
                 type="button"
                 onClick={() => setWalletDrawerOpen(true)}
-                className="text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-accent-deep)] hover:underline"
+                className="dash-hero-chip !py-2 !px-4 !text-sm !font-semibold"
               >
+                <QrCode className="h-4 w-4" aria-hidden="true" />
                 Wallet &amp; key
               </button>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-t border-[var(--color-rule)] px-6 py-3.5 text-sm sm:px-7">
+          <div className="dash-info-row">
             <span className="text-[var(--color-muted)]">Live exchange rate</span>
             <span className="font-semibold tabular-nums text-[var(--color-ink)]">
               {noidUsd > 0 ? `$${noidUsd.toFixed(4)} / NOID` : 'Syncing…'}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-t border-[var(--color-rule)] px-6 py-3.5 text-sm sm:px-7">
-            <span className="text-[var(--color-muted)]">Buyer escrow protection</span>
-            <div className="flex items-center gap-3">
+          <div className="dash-info-row">
+            <span className="text-[var(--color-muted)]">Escrow protection</span>
+            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
               <span className="font-semibold tabular-nums text-[var(--color-ink)]">
                 3 rules ready
               </span>
               <Link
                 href="/escrow"
-                className="inline-flex items-center gap-0.5 font-medium text-[var(--color-ink-2)] no-underline hover:text-[var(--color-accent-deep)]"
+                className="inline-flex items-center gap-0.5 font-semibold text-[var(--color-accent-deep)] no-underline hover:underline"
               >
                 Manage
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -194,76 +197,93 @@ function DashboardWorkspace() {
           </div>
         </section>
 
-        {/* 2. 4-Tile Launchpad Row */}
+        {/* 2. Elevated 4-Tile Quick Actions Row */}
         <section
           className="grid grid-cols-2 gap-3.5 sm:grid-cols-4"
           aria-label="Quick actions"
         >
-          <Link
-            href="/deposit"
-            className="group rounded-[20px] border border-[var(--color-rule)] bg-[var(--color-card)] p-5 no-underline transition hover:border-[var(--color-accent)]"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-paper-2)] text-[var(--color-ink)] transition group-hover:bg-[var(--color-accent-soft)] group-hover:text-[var(--color-accent-deep)]">
-              <PlusCircle className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-sm font-semibold text-[var(--color-ink)]">Deposit</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">From 39 chains</p>
+          <Link href="/deposit" className="dash-action-tile group">
+            <div className="flex items-start justify-between gap-2">
+              <span className="dash-action-icon">
+                <PlusCircle className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-[var(--color-ink)]">Deposit</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">From 39 chains</p>
+            </div>
           </Link>
 
-          <Link
-            href="/shops"
-            className="group rounded-[20px] border border-[var(--color-rule)] bg-[var(--color-card)] p-5 no-underline transition hover:border-[var(--color-accent)]"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-paper-2)] text-[var(--color-ink)] transition group-hover:bg-[var(--color-accent-soft)] group-hover:text-[var(--color-accent-deep)]">
-              <Store className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-sm font-semibold text-[var(--color-ink)]">My Shops</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">Create your storefront</p>
+          <Link href="/shops" className="dash-action-tile group">
+            <div className="flex items-start justify-between gap-2">
+              <span className="dash-action-icon">
+                <Store className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-[var(--color-ink)]">My Shops</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Create your storefront</p>
+            </div>
           </Link>
 
-          <Link
-            href="/escrow"
-            className="group rounded-[20px] border border-[var(--color-rule)] bg-[var(--color-card)] p-5 no-underline transition hover:border-[var(--color-accent)]"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-paper-2)] text-[var(--color-ink)] transition group-hover:bg-[var(--color-accent-soft)] group-hover:text-[var(--color-accent-deep)]">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-sm font-semibold text-[var(--color-ink)]">Escrow</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">Delivery &amp; passes</p>
+          <Link href="/escrow" className="dash-action-tile group">
+            <div className="flex items-start justify-between gap-2">
+              <span className="dash-action-icon">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-[var(--color-ink)]">Escrow</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Delivery &amp; passes</p>
+            </div>
           </Link>
 
-          <Link
-            href="/vault"
-            className="group rounded-[20px] border border-[var(--color-rule)] bg-[var(--color-card)] p-5 no-underline transition hover:border-[var(--color-accent)]"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-paper-2)] text-[var(--color-ink)] transition group-hover:bg-[var(--color-accent-soft)] group-hover:text-[var(--color-accent-deep)]">
-              <Vault className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-4 text-sm font-semibold text-[var(--color-ink)]">PQ Vault</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">Base Sepolia treasury</p>
+          <Link href="/vault" className="dash-action-tile group">
+            <div className="flex items-start justify-between gap-2">
+              <span className="dash-action-icon">
+                <Vault className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-[var(--color-ink)]">PQ Vault</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Base Sepolia treasury</p>
+            </div>
           </Link>
         </section>
 
         {/* 3. Recent Activity Card */}
-        <section className="rounded-[22px] border border-[var(--color-rule)] bg-[var(--color-card)] p-6 sm:p-7">
+        <section className="dash-card p-6 sm:p-7">
           <div className="flex items-center justify-between gap-4">
             <h1 className="!text-lg font-semibold text-[var(--color-ink)]">Recent activity</h1>
             <Link
               href="/verify"
-              className="inline-flex items-center gap-0.5 text-sm font-medium text-[var(--color-ink-2)] no-underline hover:text-[var(--color-accent-deep)]"
+              className="inline-flex items-center gap-0.5 text-sm font-semibold text-[var(--color-accent-deep)] no-underline hover:underline"
             >
               Proof of payment
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-4 divide-y divide-[var(--color-rule)]">
+          <div className="mt-4 space-y-2.5">
             {ownSnapshot && ownSnapshot.utxos.length > 0
               ? ownSnapshot.utxos.slice(0, 5).map((u) => (
-                  <div
-                    key={`${u.slotIndex}-${u.creationId}`}
-                    className="flex items-center justify-between gap-4 py-3.5"
-                  >
+                  <div key={`${u.slotIndex}-${u.creationId}`} className="dash-activity-row">
                     <div className="flex items-center gap-3.5">
                       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]">
                         <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
@@ -288,7 +308,7 @@ function DashboardWorkspace() {
                 ))
               : null}
 
-            <div className="flex items-center justify-between gap-4 py-3.5">
+            <div className="dash-activity-row">
               <div className="flex min-w-0 items-center gap-3.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]">
                   <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
@@ -319,6 +339,34 @@ function DashboardWorkspace() {
                 <ChevronRight className="h-4 w-4 text-[var(--color-muted)]" aria-hidden="true" />
               </button>
             </div>
+
+            {ownBalanceNoid === 0 ? (
+              <Link href="/deposit" className="dash-activity-row group">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[var(--color-ink)]">
+                      Fund your Parano1d wallet
+                    </p>
+                    <p className="truncate text-xs text-[var(--color-muted)]">
+                      Swap USDC, SOL, ETH or BTC directly into NOID
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5 text-right">
+                  <span className="text-sm font-semibold text-[var(--color-accent-deep)]">
+                    Deposit
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 text-[var(--color-accent)] transition group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
+            ) : null}
           </div>
         </section>
       </div>
