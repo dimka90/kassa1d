@@ -15,51 +15,51 @@
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Crisp Cool Porcelain Surfaces */
-  --color-paper: oklch(98.6% 0.004 272);
-  --color-paper-2: oklch(95.8% 0.008 272);
-  --color-paper-3: oklch(92.4% 0.012 272);
+  /* Soft Warm Alabaster Surfaces (gentle on the eyes, zero harsh blue glare) */
+  --color-paper: oklch(98.4% 0.006 82);
+  --color-paper-2: oklch(95.6% 0.010 82);
+  --color-paper-3: oklch(92.4% 0.013 82);
   --color-shade: oklch(11.5% 0.008 260);
 
   /* Deep Obsidian Ink on Light */
-  --color-ink: oklch(14% 0.014 260);
-  --color-ink-2: oklch(30% 0.014 260);
-  --color-muted: oklch(46% 0.012 260);
+  --color-ink: oklch(15% 0.014 275);
+  --color-ink-2: oklch(31% 0.014 275);
+  --color-muted: oklch(46% 0.012 275);
 
-  --color-rule: oklch(89% 0.010 272);
-  --color-rule-2: oklch(78% 0.014 272);
-  --color-light: oklch(99.5% 0.002 272);
+  --color-rule: oklch(89% 0.010 82);
+  --color-rule-2: oklch(78% 0.014 82);
+  --color-light: oklch(99.4% 0.003 82);
 
-  /* Royal Indigo Fintech Field (#4D45E5) + Crisp White Text */
-  --color-field: oklch(50.5% 0.218 272);
-  --color-field-ink: oklch(99.5% 0.002 272);
-  --color-field-muted: oklch(90% 0.035 272);
-  --color-dot-mint: oklch(99.5% 0.002 272 / 0.18);
-  --color-accent: oklch(50.5% 0.218 272);
-  --color-accent-hover: oklch(44.5% 0.215 272);
-  --color-accent-ink: oklch(99.5% 0.002 272);
-  --color-accent-deep: oklch(44.5% 0.205 272);
-  --color-accent-hi: oklch(44.5% 0.205 272);
-  --color-accent-soft: oklch(94.5% 0.032 272);
-  --color-focus: oklch(50.5% 0.218 272);
+  /* Soft Velvet Royal Indigo Field (#5242B8) + Crisp Warm White Text */
+  --color-field: oklch(47% 0.175 284);
+  --color-field-ink: oklch(99.4% 0.003 82);
+  --color-field-muted: oklch(90% 0.032 284);
+  --color-dot-mint: oklch(99.4% 0.003 82 / 0.18);
+  --color-accent: oklch(47% 0.175 284);
+  --color-accent-hover: oklch(41.5% 0.172 284);
+  --color-accent-ink: oklch(99.4% 0.003 82);
+  --color-accent-deep: oklch(42% 0.165 284);
+  --color-accent-hi: oklch(42% 0.165 284);
+  --color-accent-soft: oklch(94.5% 0.028 284);
+  --color-focus: oklch(47% 0.175 284);
 
   /* Dark Hardware / Phone / Code Surface Tokens */
-  --color-device: oklch(11% 0.008 260);
-  --color-device-2: oklch(16.5% 0.010 260);
-  --color-device-3: oklch(22% 0.012 260);
-  --color-device-ink: oklch(97.5% 0.004 260);
-  --color-device-muted: oklch(70% 0.010 260);
-  --color-device-rule: oklch(26% 0.010 260);
-  --color-device-accent: oklch(78% 0.135 274);
+  --color-device: oklch(11.5% 0.010 275);
+  --color-device-2: oklch(17% 0.012 275);
+  --color-device-3: oklch(22.5% 0.014 275);
+  --color-device-ink: oklch(97.5% 0.004 82);
+  --color-device-muted: oklch(71% 0.010 275);
+  --color-device-rule: oklch(26% 0.012 275);
+  --color-device-accent: oklch(78% 0.125 284);
 
   /* Chain Emblem Tokens */
-  --color-chain-base: oklch(52% 0.24 262);
-  --color-chain-sol: oklch(56% 0.18 286);
-  --color-chain-eth: oklch(58% 0.16 268);
-  --color-chain-btc: oklch(72% 0.17 65);
-  --color-chain-arb: oklch(65% 0.16 240);
-  --color-chain-zec: oklch(80% 0.16 86);
-  --color-chain-xlm: oklch(20% 0.010 260);
+  --color-chain-base: oklch(52% 0.20 262);
+  --color-chain-sol: oklch(55% 0.16 290);
+  --color-chain-eth: oklch(56% 0.14 276);
+  --color-chain-btc: oklch(71% 0.16 65);
+  --color-chain-arb: oklch(62% 0.14 240);
+  --color-chain-zec: oklch(78% 0.15 86);
+  --color-chain-xlm: oklch(20% 0.010 275);
 
   /* Status Tones (>= 5.5:1 on light) */
   --color-accent-2: oklch(44% 0.13 75);
@@ -71,18 +71,18 @@
   --color-warn-soft: oklch(95% 0.045 82);
 
   /* Light Card & Receipt Well */
-  --color-well: oklch(95.6% 0.009 272);
-  --color-well-2: oklch(92% 0.013 272);
-  --color-well-ink: oklch(14% 0.014 260);
-  --color-well-muted: oklch(45% 0.012 260);
-  --color-well-rule: oklch(87% 0.011 272);
-  --color-well-accent-soft: oklch(92.5% 0.042 272);
-  --color-card: oklch(99.4% 0.002 272);
-  --color-scrim: oklch(12% 0.012 260 / 0.56);
+  --color-well: oklch(95.4% 0.010 82);
+  --color-well-2: oklch(92% 0.013 82);
+  --color-well-ink: oklch(15% 0.014 275);
+  --color-well-muted: oklch(45% 0.012 275);
+  --color-well-rule: oklch(87% 0.011 82);
+  --color-well-accent-soft: oklch(92.5% 0.036 284);
+  --color-card: oklch(99.3% 0.003 82);
+  --color-scrim: oklch(12% 0.012 275 / 0.56);
 
-  --shadow-card: 0 20px 50px -24px oklch(14% 0.014 260 / 0.14);
-  --shadow-nav: 0 12px 32px -16px oklch(14% 0.014 260 / 0.14);
-  --shadow-stage: 0 28px 64px -28px oklch(45% 0.18 272 / 0.34);
+  --shadow-card: 0 20px 50px -24px oklch(15% 0.014 275 / 0.14);
+  --shadow-nav: 0 12px 32px -16px oklch(15% 0.014 275 / 0.14);
+  --shadow-stage: 0 28px 64px -28px oklch(44% 0.15 284 / 0.30);
   --shadow-device: 0 -10px 36px oklch(11% 0.008 260 / 0.30);
   --shadow-toast: 0 14px 36px -14px oklch(14% 0.014 260 / 0.18);
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;

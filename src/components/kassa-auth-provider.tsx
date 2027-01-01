@@ -268,7 +268,7 @@ export function KassaAuthProvider({ children }: { children: React.ReactNode }) {
         loginMethods: ['email', 'google'],
         appearance: {
           theme: 'light',
-          accentColor: '#4D45E5',
+          accentColor: '#5242B8',
           landingHeader: 'Sign in to Kassa1d',
           loginMessage:
             'Continue with Google or an email code. We automatically create a Parano1d wallet for your account.',
