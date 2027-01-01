@@ -43,7 +43,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" className="btn btn--primary btn--nav hidden sm:inline-flex">
+          <Link href="/dashboard" className="btn btn--nav hidden sm:inline-flex">
             Launch Store
           </Link>
 
