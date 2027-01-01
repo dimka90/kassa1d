@@ -106,29 +106,29 @@ export function EscrowStudioClient({
       <div className="audit-head">
         <div>
           <h1>Z3-verified Pruv ABI 3 studio.</h1>
-          <p className="lead mt-4 text-[var(--color-ink-2)]">
+          <p className="lead mt-4 text-[var(--color-muted)]">
             Every commerce contract compiles inside Parano1d&apos;s 16-instruction integer core and
             proves its invariants across all 64-bit inputs in Z3 SMT-LIB2.
           </p>
         </div>
 
-        <dl className="metric-specimen">
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Instruction limit</dt>
-            <dd className="metric-specimen-value">16 ABI 3 ops</dd>
+        <div className="dusk-panel flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Instruction cap</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-ink)]">16 ABI 3 ops</p>
           </div>
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Mainnet height</dt>
-            <dd className="metric-specimen-value metric-specimen-value--signal">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Mainnet height</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-accent-hi)]">
               {initialTipHeight > 0 ? `#${initialTipHeight.toLocaleString()}` : 'Live sync'}
-            </dd>
+            </p>
           </div>
-        </dl>
+        </div>
       </div>
 
-      {/* 3-Cell Specimen Contract Selector */}
+      {/* 3-Contract Selector */}
       <div
-        className="mt-8 grid grid-cols-1 gap-px border border-[var(--color-ink)] bg-[var(--color-rule-2)] md:grid-cols-3"
+        className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3"
         role="tablist"
         aria-label="Pruv ABI 3 contract templates"
       >
@@ -141,21 +141,21 @@ export function EscrowStudioClient({
               role="tab"
               aria-selected={active}
               onClick={() => selectTemplate(tpl)}
-              className={`p-5 text-left cursor-pointer ${
+              className={`rounded-[var(--radius-card)] border p-5 text-left transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[var(--color-paper)] text-[var(--color-ink)] shadow-[inset_0_-3px_0_0_var(--color-ink)]'
-                  : 'bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:bg-[var(--color-paper)]'
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-ink)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-paper-2)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
               }`}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono-fig text-xs text-[var(--color-ink)]">
+                <span className="font-mono-fig text-xs text-[var(--color-muted)]">
                   {tpl.instructionCount}/{tpl.maxInstructions} ops
                 </span>
-                <span className="font-mono-fig text-xs text-[var(--color-accent)]">
+                <span className="dusk-pill-signal">
                   {tpl.postconditions.length} Z3 proofs
                 </span>
               </div>
-              <p className="font-editorial mt-3 text-2xl text-[var(--color-ink)]">{tpl.title}</p>
+              <p className="font-editorial mt-3 text-xl text-[var(--color-ink)]">{tpl.title}</p>
               <p className="mt-2 text-sm text-[var(--color-muted)]">{tpl.subtitle}</p>
             </button>
           );
@@ -165,7 +165,7 @@ export function EscrowStudioClient({
       {activeTemplate ? (
         <div className="audit-work-grid">
           {/* Parameters Form */}
-          <section className="specimen-frame space-y-5">
+          <section className="dusk-panel space-y-5">
             <div className="border-b border-[var(--color-rule)] pb-3">
               <h2>{activeTemplate.contractName}</h2>
               <p className="mt-2 text-sm text-[var(--color-muted)]">{activeTemplate.useCase}</p>
@@ -201,7 +201,7 @@ export function EscrowStudioClient({
               </p>
               <ul className="mt-2 space-y-1">
                 {activeTemplate.postconditions.map((cond) => (
-                  <li key={cond} className="font-mono text-xs text-[var(--color-accent)]">
+                  <li key={cond} className="font-mono text-xs text-[var(--color-accent-hi)]">
                     {cond}
                   </li>
                 ))}
@@ -219,20 +219,16 @@ export function EscrowStudioClient({
                 : 'Compile to ABI 3 and verify with Z3'}
             </button>
 
-            {error ? <div className="specimen-alert-error">{error}</div> : null}
+            {error ? <div className="dusk-alert-error">{error}</div> : null}
           </section>
 
           {/* Proof & Compiled Output Panel */}
-          <section className="specimen-frame space-y-5">
+          <section className="dusk-panel space-y-5">
             {result ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-rule)] pb-4">
                   <span
-                    className={
-                      result.verified
-                        ? 'specimen-stamp'
-                        : 'specimen-alert-warn !py-1 !px-2 text-xs font-mono'
-                    }
+                    className={result.verified ? 'dusk-pill-signal' : 'dusk-pill-apricot'}
                   >
                     {result.verified
                       ? `Z3 ${result.z3Result} (${
@@ -277,15 +273,15 @@ export function EscrowStudioClient({
                   </div>
                 </div>
 
-                <div className="specimen-well space-y-2 font-mono text-xs">
+                <div className="dusk-subwell space-y-2 font-mono text-xs">
                   <p className="text-[var(--color-ink)]">{result.checkSummary}</p>
-                  <p className="text-[var(--color-accent)]">{result.verifySummary}</p>
+                  <p className="text-[var(--color-accent-hi)]">{result.verifySummary}</p>
                   <p className="text-[var(--color-muted)] break-all">
                     SHA-256 digest: {result.artifactDigest}
                   </p>
                 </div>
 
-                <div className="specimen-toggle" role="tablist" aria-label="Proof artifacts">
+                <div className="dusk-tabs" role="tablist" aria-label="Proof artifacts">
                   {(
                     [
                       ['source', 'Pruv source'],
@@ -300,7 +296,7 @@ export function EscrowStudioClient({
                       role="tab"
                       aria-selected={viewTab === tab}
                       onClick={() => setViewTab(tab)}
-                      className="specimen-toggle-tab"
+                      className="dusk-tab"
                     >
                       {label}
                     </button>
@@ -308,22 +304,22 @@ export function EscrowStudioClient({
                 </div>
 
                 {viewTab === 'source' ? (
-                  <pre className="specimen-code max-h-[440px]">{result.sourceCode}</pre>
+                  <pre className="dusk-code dusk-pane-fade max-h-[440px]">{result.sourceCode}</pre>
                 ) : null}
 
                 {viewTab === 'compiled' ? (
-                  <pre className="specimen-code max-h-[440px]">
+                  <pre className="dusk-code dusk-pane-fade max-h-[440px]">
                     {JSON.stringify(result.compiledProgram, null, 2)}
                   </pre>
                 ) : null}
 
                 {viewTab === 'smt2' ? (
-                  <pre className="specimen-code max-h-[440px]">{result.smt2Proof}</pre>
+                  <pre className="dusk-code dusk-pane-fade max-h-[440px]">{result.smt2Proof}</pre>
                 ) : null}
 
                 {viewTab === 'cli' ? (
-                  <div className="specimen-code space-y-2">
-                    <p className="text-[var(--color-ink-muted)]">
+                  <div className="dusk-code dusk-pane-fade space-y-2">
+                    <p className="text-[var(--color-muted)]">
                       Run locally with parano1d-cli and pruv:
                     </p>
                     {result.cliWorkflow.map((line) => (
@@ -335,8 +331,8 @@ export function EscrowStudioClient({
                 ) : null}
               </>
             ) : (
-              <div className="specimen-well py-12 text-center">
-                <p className="font-editorial text-2xl text-[var(--color-ink)]">
+              <div className="dusk-subwell py-12 text-center">
+                <p className="font-editorial text-xl text-[var(--color-ink)]">
                   Ready to compile and verify.
                 </p>
                 <p className="mt-2 text-sm text-[var(--color-muted)]">

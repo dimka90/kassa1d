@@ -195,7 +195,7 @@ export function toMinorUnits(amountInput: string | number, decimals: number): st
 }
 
 export interface CrossChainNoidQuote {
-  mode: 'live-1click-deposit' | 'live-rate-preview';
+  mode: 'live-1click-deposit' | 'live-1click-quote' | 'live-rate-preview';
   originChain: string;
   originChainLabel: string;
   originSymbol: string;
@@ -210,6 +210,8 @@ export interface CrossChainNoidQuote {
   timeEstimateSeconds: number;
   deadline: string;
   solverTreasuryConfigured: boolean;
+  oneClickLiveQuote: boolean;
+  oneClickSignature?: string;
   note?: string;
 }
 
@@ -252,9 +254,20 @@ export async function createCrossChainToNoidQuote(params: {
   const treasuryRecipient = process.env.KASSA1D_SOLVER_BASE_USDC_ADDRESS?.trim() || '';
   const hasTreasury = /^0x[0-9a-fA-F]{40}$/.test(treasuryRecipient);
 
-  // If dry preview requested OR refund address / solver treasury not set for live deposit,
-  // perform a real live 1Click dry quote (when origin != Base USDC) or live rate quote.
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  const jwt = process.env.ONECLICK_JWT?.trim();
+  if (jwt) headers.Authorization = `Bearer ${jwt}`;
+
   const wantLiveDeposit = !params.dry && hasTreasury && Boolean(params.originRefundAddress?.trim());
+
+  if (!params.dry && !hasTreasury) {
+    throw new Error(
+      'Set KASSA1D_SOLVER_BASE_USDC_ADDRESS to your Base USDC settlement wallet to mint live Mainnet 1Click deposit addresses. Use "Get Live 1Click Quote" to test real signed Mainnet routes immediately.'
+    );
+  }
 
   if (wantLiveDeposit) {
     const refundAddr = params.originRefundAddress!.trim();
@@ -281,16 +294,10 @@ export async function createCrossChainToNoidQuote(params: {
         timeEstimateSeconds: 25,
         deadline,
         solverTreasuryConfigured: true,
+        oneClickLiveQuote: true,
         note: 'Direct Base USDC treasury deposit matched to your Parano1d destination address.',
       };
     }
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    };
-    const jwt = process.env.ONECLICK_JWT?.trim();
-    if (jwt) headers.Authorization = `Bearer ${jwt}`;
 
     const res = await fetch(`${ONECLICK_BASE_URL}/v0/quote`, {
       method: 'POST',
@@ -316,6 +323,7 @@ export async function createCrossChainToNoidQuote(params: {
     const data = (await res.json().catch(() => ({}))) as {
       message?: string;
       error?: string;
+      signature?: string;
       quote?: {
         depositAddress?: string;
         amountInFormatted?: string;
@@ -332,7 +340,9 @@ export async function createCrossChainToNoidQuote(params: {
     }
 
     const outUsd = Number(data.quote.amountOutFormatted || estimatedUsd);
-    const liveNoidOut = Number(((outUsd * (1 - solverSpreadBps / 10_000)) / noidPrice.usdPerNoid).toFixed(4));
+    const liveNoidOut = Number(
+      ((outUsd * (1 - solverSpreadBps / 10_000)) / noidPrice.usdPerNoid).toFixed(4)
+    );
 
     return {
       mode: 'live-1click-deposit',
@@ -350,7 +360,74 @@ export async function createCrossChainToNoidQuote(params: {
       timeEstimateSeconds: Number(data.quote.timeEstimate) || 35,
       deadline: data.quote.deadline || deadline,
       solverTreasuryConfigured: true,
+      oneClickLiveQuote: true,
+      oneClickSignature: data.signature,
     };
+  }
+
+  // Dry live quote against 1Click Mainnet API so every non-Base-USDC route gets a real Ed25519-signed solver quote
+  if (token.assetId !== KASSA1D_BASE_USDC_ASSET_ID) {
+    try {
+      const dryRes = await fetch(`${ONECLICK_BASE_URL}/v0/quote`, {
+        method: 'POST',
+        headers,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12_000),
+        body: JSON.stringify({
+          dry: true,
+          swapType: 'EXACT_INPUT',
+          slippageTolerance: 100,
+          originAsset: token.assetId,
+          depositType: 'ORIGIN_CHAIN',
+          destinationAsset: KASSA1D_BASE_USDC_ASSET_ID,
+          amount: amountMinor,
+          refundTo: 'intents.near',
+          refundType: 'INTENTS',
+          recipient: treasuryRecipient || '0x5D8437c2AdAB3e713c6613a0001dD191418Cf1d0',
+          recipientType: 'DESTINATION_CHAIN',
+          deadline,
+        }),
+      });
+
+      const dryData = (await dryRes.json().catch(() => ({}))) as {
+        signature?: string;
+        quote?: {
+          amountInFormatted?: string;
+          amountOutFormatted?: string;
+          timeEstimate?: number;
+        };
+      };
+
+      if (dryRes.ok && dryData.quote?.amountOutFormatted) {
+        const outUsd = Number(dryData.quote.amountOutFormatted);
+        const liveNoidOut = Number(
+          ((outUsd * (1 - solverSpreadBps / 10_000)) / noidPrice.usdPerNoid).toFixed(4)
+        );
+        return {
+          mode: 'live-1click-quote',
+          originChain: token.blockchain,
+          originChainLabel: getChainLabel(token.blockchain),
+          originSymbol: token.symbol,
+          originAssetId: token.assetId,
+          amountInFormatted: dryData.quote.amountInFormatted || amountStr,
+          estimatedUsd: Number(outUsd.toFixed(2)),
+          noidUsdRate: noidPrice.usdPerNoid,
+          noidPriceSource: noidPrice.source,
+          estimatedNoidOut: liveNoidOut,
+          destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
+          timeEstimateSeconds: Number(dryData.quote.timeEstimate) || 25,
+          deadline,
+          solverTreasuryConfigured: hasTreasury,
+          oneClickLiveQuote: true,
+          oneClickSignature: dryData.signature,
+          note: hasTreasury
+            ? 'Live Ed25519-signed 1Click Mainnet quote. Add your origin refund address to mint the deposit address.'
+            : 'Live Ed25519-signed 1Click Mainnet quote. Set KASSA1D_SOLVER_BASE_USDC_ADDRESS in deployment env to mint live deposit addresses.',
+        };
+      }
+    } catch {
+      // Fall back cleanly to token registry spot calculation if 1Click dry quote times out
+    }
   }
 
   return {
@@ -359,18 +436,19 @@ export async function createCrossChainToNoidQuote(params: {
     originChainLabel: getChainLabel(token.blockchain),
     originSymbol: token.symbol,
     originAssetId: token.assetId,
-    amountInFormatted: String(params.amountIn),
+    amountInFormatted: amountStr,
     estimatedUsd,
     noidUsdRate: noidPrice.usdPerNoid,
     noidPriceSource: noidPrice.source,
     estimatedNoidOut,
     destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
-    timeEstimateSeconds: 35,
+    timeEstimateSeconds: 25,
     deadline,
     solverTreasuryConfigured: hasTreasury,
+    oneClickLiveQuote: false,
     note: hasTreasury
       ? 'Enter your origin-chain refund address to generate a live 1Click deposit address.'
-      : 'Live 1Click token price + live NoidExplorer NOID/USD quote. Configure KASSA1D_SOLVER_BASE_USDC_ADDRESS to mint live 1Click deposit addresses.',
+      : 'Live 1Click token price + NoidExplorer NOID/USD quote. Set KASSA1D_SOLVER_BASE_USDC_ADDRESS to mint live Mainnet deposit addresses.',
   };
 }
 

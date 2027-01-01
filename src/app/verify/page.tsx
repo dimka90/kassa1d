@@ -133,26 +133,26 @@ export default function VerifyPage() {
       <div className="audit-head">
         <div>
           <h1>Offline O(1) receipt verifier.</h1>
-          <p className="lead mt-4 text-[var(--color-ink-2)]">
+          <p className="lead mt-4 text-[var(--color-muted)]">
             Decode 699-byte NOIDOBJ3 openings offline, inspect SHA-256 commerce receipts, or verify
             any 64-character Mainnet txid live.
           </p>
         </div>
 
-        <dl className="metric-specimen">
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Opening format</dt>
-            <dd className="metric-specimen-value">699-byte NOIDOBJ3</dd>
+        <div className="dusk-panel flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Opening format</p>
+            <p className="font-mono-fig mt-1 text-xl text-[var(--color-ink)]">699-byte NOIDOBJ3</p>
           </div>
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Upload limit</dt>
-            <dd className="metric-specimen-value metric-specimen-value--signal">4 MB cap</dd>
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Upload limit</p>
+            <p className="font-mono-fig mt-1 text-xl text-[var(--color-accent-hi)]">4 MB cap</p>
           </div>
-        </dl>
+        </div>
       </div>
 
       <div className="audit-work-grid audit-work-grid--even">
-        <section className="specimen-frame space-y-4">
+        <section className="dusk-panel space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-rule)] pb-3">
             <label htmlFor="verify-payload" className="text-sm font-medium text-[var(--color-ink)]">
               Receipt JSON, NOIDOBJ3 hex, or Mainnet txid
@@ -203,26 +203,26 @@ export default function VerifyPage() {
             rejection.
           </p>
 
-          {error ? <div className="specimen-alert-error">{error}</div> : null}
+          {error ? <div className="dusk-alert-error">{error}</div> : null}
         </section>
 
-        <section className="specimen-frame space-y-5">
+        <section className="dusk-panel space-y-5">
           <div className="border-b border-[var(--color-rule)] pb-3">
             <h2>Verification verdict</h2>
           </div>
 
           {result ? (
-            <div className="space-y-4">
+            <div className="dusk-pane-fade space-y-4">
               <div
                 className={
                   result.valid
-                    ? 'specimen-alert-success'
+                    ? 'dusk-alert-success'
                     : result.verificationScope === 'structural-integrity-only'
-                      ? 'specimen-alert-warn'
-                      : 'specimen-alert-error'
+                      ? 'dusk-alert-warn'
+                      : 'dusk-alert-error'
                 }
               >
-                <p className="font-medium">
+                <p className="font-semibold">
                   {result.valid
                     ? 'Verified'
                     : result.verificationScope === 'structural-integrity-only'
@@ -241,7 +241,7 @@ export default function VerifyPage() {
                     href={result.explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-ink)]"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent-hi)]"
                   >
                     Inspect transaction on NoidExplorer
                     <ExternalLink aria-hidden="true" className="h-4 w-4" />
@@ -249,13 +249,13 @@ export default function VerifyPage() {
                 </p>
               ) : null}
 
-              <pre className="specimen-code max-h-[380px]">
+              <pre className="dusk-code max-h-[380px]">
                 {JSON.stringify(result.details, null, 2)}
               </pre>
             </div>
           ) : (
-            <div className="specimen-well py-12 text-center">
-              <p className="font-editorial text-2xl text-[var(--color-ink)]">
+            <div className="dusk-subwell py-12 text-center">
+              <p className="font-editorial text-xl text-[var(--color-ink)]">
                 Waiting for proof payload.
               </p>
               <p className="mt-2 text-sm text-[var(--color-muted)]">

@@ -44,35 +44,40 @@ export function VaultClient({ initialVault }: VaultClientProps) {
       <div className="audit-head">
         <div>
           <h1>Parano1dX post-quantum vault.</h1>
-          <p className="lead mt-4 text-[var(--color-ink-2)]">
+          <p className="lead mt-4 text-[var(--color-muted)]">
             Derive deterministic CREATE2 Base Sepolia treasuries directly from any Parano1d o1…
             authority with zero ECDSA admin keys.
           </p>
         </div>
 
-        <dl className="metric-specimen">
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Network</dt>
-            <dd className="metric-specimen-value">Base Sepolia (84532)</dd>
+        <div className="dusk-panel flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Network</p>
+            <p className="font-mono-fig mt-1 text-xl text-[var(--color-ink)]">
+              Base Sepolia (84532)
+            </p>
           </div>
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">VVerifier code size</dt>
-            <dd className="metric-specimen-value metric-specimen-value--signal">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">VVerifier code size</p>
+            <p className="font-mono-fig mt-1 text-xl text-[var(--color-accent-hi)]">
               {vault ? `${vault.verifierLiveBytes.toLocaleString()} B` : 'Live RPC'}
-            </dd>
+            </p>
           </div>
-        </dl>
+        </div>
       </div>
 
       <div className="audit-work-grid">
-        <section className="specimen-frame space-y-5">
+        <section className="dusk-panel space-y-5">
           <div className="border-b border-[var(--color-rule)] pb-3">
             <h2>Derive CREATE2 treasury</h2>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label htmlFor="vault-authority" className="block text-sm font-medium text-[var(--color-ink-2)]">
+              <label
+                htmlFor="vault-authority"
+                className="block text-sm font-medium text-[var(--color-ink-2)]"
+              >
                 Parano1d authority (canonical o1… address or 32-byte 0x hash)
               </label>
               <input
@@ -86,7 +91,10 @@ export function VaultClient({ initialVault }: VaultClientProps) {
             </div>
 
             <div>
-              <label htmlFor="vault-index" className="block text-sm font-medium text-[var(--color-ink-2)]">
+              <label
+                htmlFor="vault-index"
+                className="block text-sm font-medium text-[var(--color-ink-2)]"
+              >
                 Vault index (CREATE2 salt nonce)
               </label>
               <input
@@ -138,13 +146,13 @@ export function VaultClient({ initialVault }: VaultClientProps) {
             </button>
           </div>
 
-          {error ? <div className="specimen-alert-error">{error}</div> : null}
+          {error ? <div className="dusk-alert-error">{error}</div> : null}
 
-          <div className="specimen-well space-y-2 text-sm text-[var(--color-ink-2)]">
+          <div className="dusk-subwell space-y-2 text-sm text-[var(--color-ink-2)]">
             <p className="font-medium text-[var(--color-ink)]">
               Kassa1dTreasuryVault.sol extension
             </p>
-            <p>
+            <p className="text-[var(--color-muted)]">
               Reuses the immutable Base Sepolia <code className="font-mono text-xs">VVerifier</code>{' '}
               (64-query FRI across 7 stepwise transactions) and adds domain-separated ERC-20 USDC
               authorization for 39-chain merchant treasuries.
@@ -152,11 +160,11 @@ export function VaultClient({ initialVault }: VaultClientProps) {
           </div>
         </section>
 
-        <section className="specimen-frame space-y-6">
+        <section className="dusk-panel space-y-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
             <h2>Live on-chain state</h2>
             {vault ? (
-              <span className="specimen-stamp">
+              <span className={vault.isDeployed ? 'dusk-pill-signal' : 'dusk-pill-apricot'}>
                 {vault.isDeployed ? 'Deployed on Base Sepolia' : 'Counterfactual CREATE2'}
               </span>
             ) : null}
@@ -164,7 +172,7 @@ export function VaultClient({ initialVault }: VaultClientProps) {
 
           {vault ? (
             <div className="space-y-6">
-              <div className="specimen-well flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+              <div className="dusk-subwell flex flex-col items-start gap-6 sm:flex-row sm:items-center">
                 <QrCodeBox value={vault.vaultAddress} size={136} label="Vault CREATE2 QR" />
                 <div className="min-w-0 flex-1 space-y-4">
                   <div>
@@ -185,7 +193,7 @@ export function VaultClient({ initialVault }: VaultClientProps) {
                     </div>
                     <div>
                       <p className="text-xs text-[var(--color-muted)]">Base Sepolia USDC</p>
-                      <p className="font-mono-fig mt-1 text-lg text-[var(--color-accent)]">
+                      <p className="font-mono-fig mt-1 text-lg text-[var(--color-accent-hi)]">
                         {vault.usdcBalance} USDC
                       </p>
                     </div>
@@ -208,7 +216,7 @@ export function VaultClient({ initialVault }: VaultClientProps) {
                 </div>
                 <div className="audit-pair-row">
                   <dt className="text-[var(--color-muted)]">Parano1dFactory</dt>
-                  <dd className="font-mono text-xs break-all">
+                  <dd className="font-mono text-xs break-all text-[var(--color-accent-hi)]">
                     <a
                       href={vault.basescanFactoryUrl}
                       target="_blank"
@@ -222,7 +230,7 @@ export function VaultClient({ initialVault }: VaultClientProps) {
                 </div>
                 <div className="audit-pair-row">
                   <dt className="text-[var(--color-muted)]">Immutable VVerifier</dt>
-                  <dd className="font-mono text-xs break-all">
+                  <dd className="font-mono text-xs break-all text-[var(--color-accent-hi)]">
                     <a
                       href={vault.basescanVerifierUrl}
                       target="_blank"

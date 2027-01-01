@@ -45,29 +45,6 @@ export function SiteHeader() {
           <span className="kassa-wordmark-text">{BRAND.name}</span>
         </Link>
 
-        <form
-          onSubmit={handleSearchSubmit}
-          role="search"
-          aria-label="Inspect Parano1d address or transaction"
-          className="kassa-search-bar"
-        >
-          <label htmlFor="header-lookup" className="visually-hidden">
-            Parano1d address or transaction hash
-          </label>
-          <input
-            id="header-lookup"
-            name="q"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Inspect o1… address or txid"
-            className="kassa-search-input"
-          />
-          <button type="submit" className="kassa-search-submit">
-            Inspect
-          </button>
-        </form>
-
         <nav className="kassa-nav" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const active =
@@ -87,14 +64,41 @@ export function SiteHeader() {
           })}
         </nav>
 
+        <form
+          onSubmit={handleSearchSubmit}
+          role="search"
+          aria-label="Inspect Parano1d address or transaction"
+          className="kassa-search-bar"
+        >
+          <label htmlFor="header-lookup" className="visually-hidden">
+            Parano1d address or transaction hash
+          </label>
+          <input
+            id="header-lookup"
+            name="q"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Inspect o1… or txid"
+            className="kassa-search-input"
+          />
+          <button type="submit" className="kassa-search-submit">
+            Inspect
+          </button>
+        </form>
+
         <button
           type="button"
-          className="lg:hidden inline-flex h-11 w-11 items-center justify-center border border-[var(--color-rule-2)] bg-transparent text-[var(--color-ink)] cursor-pointer"
+          className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] text-[var(--color-ink)] cursor-pointer"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={open ? 'Close menu' : 'Open menu'}
         >
-          {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          {open ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
         </button>
       </div>
 
@@ -119,7 +123,10 @@ export function SiteHeader() {
               </button>
             </form>
 
-            <nav className="flex flex-col border-t border-[var(--color-rule)] pt-2" aria-label="Mobile navigation">
+            <nav
+              className="flex flex-col border-t border-[var(--color-rule)] pt-2"
+              aria-label="Mobile navigation"
+            >
               {NAV_ITEMS.map((item) => (
                 <Link
                   key={item.href}

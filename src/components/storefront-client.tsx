@@ -48,6 +48,7 @@ interface InlineQuote {
   noidUsdRate: number;
   depositAddress?: string;
   timeEstimateSeconds: number;
+  oneClickSignature?: string;
   note?: string;
 }
 
@@ -59,10 +60,10 @@ interface StorefrontClientProps {
 export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps) {
   const [noidUsd] = useState(initialNoidUsd);
 
-  // Live 39-chain registry for inline checkout (loaded lazily in background)
+  // Live 39-chain registry for inline checkout
   const [chains, setChains] = useState<ChainSummary[]>([]);
   const [tokens, setTokens] = useState<OneClickToken[]>([]);
-  const [selectedChain, setSelectedChain] = useState('base');
+  const [selectedChain, setSelectedChain] = useState('sol');
   const [selectedAssetId, setSelectedAssetId] = useState('');
   const [refundAddr, setRefundAddr] = useState('');
   const [inlineQuoting, setInlineQuoting] = useState(false);
@@ -194,9 +195,9 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
     <div className="kassa-container audit-shell space-y-12">
       <div className="audit-head">
         <div>
-          <div className="flex flex-wrap items-baseline gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <h1>{shop.name}</h1>
-            {shop.escrowEnabled ? <span className="specimen-stamp">Z3 Pruv Escrow</span> : null}
+            {shop.escrowEnabled ? <span className="dusk-pill-signal">Z3 Pruv Escrow</span> : null}
           </div>
           <p className="mt-3 text-sm text-[var(--color-ink-2)]">
             {shop.category}, {shop.city}
@@ -216,62 +217,57 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
         </div>
       </div>
 
-      <div className="rule--double pt-8">
-        <div className="grid grid-cols-1 gap-px border border-[var(--color-rule)] bg-[var(--color-rule)] md:grid-cols-2 lg:grid-cols-3">
-          {shop.products.map((product) => {
-            const usd = noidUsd > 0 ? (product.price * noidUsd).toFixed(2) : null;
-            return (
-              <article
-                key={product.id}
-                className="flex flex-col justify-between bg-[var(--color-paper)] p-6"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3>{product.name}</h3>
-                    {product.escrowTemplate ? (
-                      <span className="shrink-0 font-mono text-xs text-[var(--color-accent)]">
-                        {product.escrowTemplate}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="text-sm text-[var(--color-ink-2)]">{product.description}</p>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {shop.products.map((product) => {
+          const usd = noidUsd > 0 ? (product.price * noidUsd).toFixed(2) : null;
+          return (
+            <article key={product.id} className="dusk-panel flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3>{product.name}</h3>
+                  {product.escrowTemplate ? (
+                    <span className="shrink-0 font-mono text-xs text-[var(--color-accent-hi)]">
+                      {product.escrowTemplate}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-sm text-[var(--color-muted)]">{product.description}</p>
+              </div>
+
+              <div className="mt-8 space-y-4 border-t border-[var(--color-rule)] pt-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-mono-fig text-2xl text-[var(--color-ink)]">
+                    {formatCleanNumber(product.price)}{' '}
+                    <span className="font-sans text-xs font-medium text-[var(--color-accent-hi)]">
+                      {product.asset}
+                    </span>
+                  </p>
+                  {usd ? (
+                    <span className="font-mono-fig text-xs text-[var(--color-muted)]">
+                      About ${usd} USD
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="mt-8 space-y-4 border-t border-[var(--color-rule)] pt-5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="font-mono-fig text-2xl text-[var(--color-ink)]">
-                      {formatCleanNumber(product.price)}{' '}
-                      <span className="font-sans text-xs font-medium text-[var(--color-accent)]">
-                        {product.asset}
-                      </span>
-                    </p>
-                    {usd ? (
-                      <span className="font-mono-fig text-xs text-[var(--color-muted)]">
-                        About ${usd} USD
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProduct(product);
-                      setPayTab('direct');
-                      setTxHash('');
-                      setOrderErr('');
-                      setVerifiedReceipt(null);
-                      setInlineQuote(null);
-                      setInlineQuoteErr('');
-                    }}
-                    className="btn btn--secondary w-full"
-                  >
-                    Pay with NOID or 39 chains
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProduct(product);
+                    setPayTab('direct');
+                    setTxHash('');
+                    setOrderErr('');
+                    setVerifiedReceipt(null);
+                    setInlineQuote(null);
+                    setInlineQuoteErr('');
+                  }}
+                  className="btn btn--secondary w-full"
+                >
+                  Pay with NOID or 39 chains
+                </button>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {/* Checkout Modal */}
@@ -285,8 +281,8 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
           <div className="kassa-modal-panel space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--color-rule)] pb-4">
               <div>
-                <h2 className="!text-3xl">{selectedProduct.name}</h2>
-                <p className="font-mono-fig mt-1 text-sm text-[var(--color-accent)]">
+                <h2 className="!text-2xl">{selectedProduct.name}</h2>
+                <p className="font-mono-fig mt-1 text-sm text-[var(--color-accent-hi)]">
                   {formatCleanNumber(selectedProduct.price)} {selectedProduct.asset}
                   {noidUsd > 0 ? ` (about $${(selectedProduct.price * noidUsd).toFixed(2)} USD)` : ''}
                 </p>
@@ -295,19 +291,19 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 type="button"
                 onClick={() => setSelectedProduct(null)}
                 aria-label="Close checkout"
-                className="inline-flex h-11 w-11 items-center justify-center border border-[var(--color-rule-2)] bg-transparent text-[var(--color-ink)] cursor-pointer hover:bg-[var(--color-paper-2)]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-rule-2)] bg-transparent text-[var(--color-ink)] cursor-pointer hover:bg-[var(--color-paper-3)]"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="specimen-toggle w-full" role="tablist" aria-label="Payment method">
+            <div className="dusk-tabs w-full" role="tablist" aria-label="Payment method">
               <button
                 type="button"
                 role="tab"
                 aria-selected={payTab === 'direct'}
                 onClick={() => setPayTab('direct')}
-                className="specimen-toggle-tab flex-1"
+                className="dusk-tab flex-1"
               >
                 Direct NOID (Paramo1d)
               </button>
@@ -316,7 +312,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 role="tab"
                 aria-selected={payTab === 'multichain'}
                 onClick={() => setPayTab('multichain')}
-                className="specimen-toggle-tab flex-1"
+                className="dusk-tab flex-1"
               >
                 Pay from {chains.length || 39} chains
               </button>
@@ -342,7 +338,10 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 </div>
 
                 <div className="space-y-3 border-t border-[var(--color-rule)] pt-4">
-                  <label htmlFor="checkout-txid" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                  <label
+                    htmlFor="checkout-txid"
+                    className="block text-sm font-medium text-[var(--color-ink-2)]"
+                  >
                     Paste confirmed Parano1d txid to issue a sealed receipt
                   </label>
                   <input
@@ -366,10 +365,10 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   </button>
                 </div>
 
-                {orderErr ? <div className="specimen-alert-error">{orderErr}</div> : null}
+                {orderErr ? <div className="dusk-alert-error">{orderErr}</div> : null}
 
                 {verifiedReceipt ? (
-                  <div className="specimen-well space-y-3">
+                  <div className="dusk-subwell space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium text-[var(--color-success)]">
                         Payment verified and receipt sealed.
@@ -383,7 +382,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                         Download JSON
                       </button>
                     </div>
-                    <pre className="specimen-code max-h-44">
+                    <pre className="dusk-code max-h-44">
                       {JSON.stringify(verifiedReceipt, null, 2)}
                     </pre>
                   </div>
@@ -393,7 +392,10 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="modal-chain" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                    <label
+                      htmlFor="modal-chain"
+                      className="block text-sm font-medium text-[var(--color-ink-2)]"
+                    >
                       Origin chain ({chains.length || 39} live)
                     </label>
                     <select
@@ -410,7 +412,10 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="modal-asset" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                    <label
+                      htmlFor="modal-asset"
+                      className="block text-sm font-medium text-[var(--color-ink-2)]"
+                    >
                       Asset
                     </label>
                     <select
@@ -429,7 +434,10 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 </div>
 
                 <div>
-                  <label htmlFor="modal-refund" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                  <label
+                    htmlFor="modal-refund"
+                    className="block text-sm font-medium text-[var(--color-ink-2)]"
+                  >
                     Origin-chain refund address (for live deposit)
                   </label>
                   <input
@@ -451,7 +459,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   >
                     {inlineQuoting
                       ? 'Quoting…'
-                      : `Quote ${formatCleanNumber(estimatedOriginAmount, 6)} ${activeToken?.symbol || ''}`}
+                      : `Get 1Click quote (${formatCleanNumber(estimatedOriginAmount, 4)} ${activeToken?.symbol || ''})`}
                   </button>
                   <button
                     type="button"
@@ -459,16 +467,16 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     disabled={inlineQuoting || !selectedAssetId || !refundAddr.trim()}
                     className="btn btn--secondary flex-1"
                   >
-                    Get deposit address
+                    Mint deposit address
                   </button>
                 </div>
 
-                {inlineQuoteErr ? <div className="specimen-alert-error">{inlineQuoteErr}</div> : null}
+                {inlineQuoteErr ? <div className="dusk-alert-error">{inlineQuoteErr}</div> : null}
 
                 {inlineQuote ? (
-                  <div className="specimen-well space-y-3 text-sm">
+                  <div className="dusk-subwell space-y-3 text-sm">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-[var(--color-accent)]">
+                      <span className="font-medium text-[var(--color-accent-hi)]">
                         {inlineQuote.originChainLabel} to Parano1d NOID
                       </span>
                       <span className="font-mono-fig text-xs text-[var(--color-muted)]">
@@ -480,6 +488,11 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                       {inlineQuote.estimatedUsd.toFixed(2)}) for{' '}
                       {formatCleanNumber(inlineQuote.estimatedNoidOut, 2)} NOID
                     </p>
+                    {inlineQuote.oneClickSignature ? (
+                      <p className="truncate font-mono text-xs text-[var(--color-accent-hi)]">
+                        Signed: {inlineQuote.oneClickSignature}
+                      </p>
+                    ) : null}
                     {inlineQuote.depositAddress ? (
                       <div className="flex flex-col items-center gap-2 pt-2">
                         <QrCodeBox

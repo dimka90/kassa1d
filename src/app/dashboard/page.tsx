@@ -189,31 +189,33 @@ export default function DashboardPage() {
   const payoutValid = isValidParano1dAddress(payoutAddress);
 
   return (
-    <div className="kassa-container audit-shell space-y-16">
+    <div className="kassa-container audit-shell space-y-14">
       <div className="audit-head">
         <div>
           <h1>Merchant studio and vault.</h1>
-          <p className="lead mt-4 text-[var(--color-ink-2)]">
+          <p className="lead mt-4 text-[var(--color-muted)]">
             Open storefronts with raw Paramo1d QR tills, inspect lossless 64-bit Mainnet UTXOs, and
             seal local browser keys.
           </p>
         </div>
 
-        <dl className="metric-specimen">
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Active storefronts</dt>
-            <dd className="metric-specimen-value metric-specimen-value--signal">{shops.length}</dd>
+        <div className="dusk-panel flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Active storefronts</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-accent-hi)]">
+              {shops.length}
+            </p>
           </div>
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Vault format</dt>
-            <dd className="metric-specimen-value">PBKDF2 600k</dd>
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Vault KDF</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-ink)]">PBKDF2 600k</p>
           </div>
-        </dl>
+        </div>
       </div>
 
       <div className="audit-work-grid audit-work-grid--even !mt-0">
         {/* Create Storefront */}
-        <section className="specimen-frame space-y-5">
+        <section className="dusk-panel space-y-5">
           <div className="border-b border-[var(--color-rule)] pb-3">
             <h2>Launch a storefront</h2>
           </div>
@@ -221,7 +223,10 @@ export default function DashboardPage() {
           <form onSubmit={handleCreateShop} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="shop-name" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                <label
+                  htmlFor="shop-name"
+                  className="block text-sm font-medium text-[var(--color-ink-2)]"
+                >
                   Storefront name
                 </label>
                 <input
@@ -236,7 +241,10 @@ export default function DashboardPage() {
                 />
               </div>
               <div>
-                <label htmlFor="shop-category" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                <label
+                  htmlFor="shop-category"
+                  className="block text-sm font-medium text-[var(--color-ink-2)]"
+                >
                   Category
                 </label>
                 <input
@@ -276,7 +284,10 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="shop-city" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                <label
+                  htmlFor="shop-city"
+                  className="block text-sm font-medium text-[var(--color-ink-2)]"
+                >
                   City or region
                 </label>
                 <input
@@ -289,7 +300,10 @@ export default function DashboardPage() {
                 />
               </div>
               <div>
-                <label htmlFor="shop-escrow" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                <label
+                  htmlFor="shop-escrow"
+                  className="block text-sm font-medium text-[var(--color-ink-2)]"
+                >
                   Default Pruv ABI 3 escrow
                 </label>
                 <select
@@ -306,7 +320,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="specimen-well space-y-3">
+            <div className="dusk-subwell space-y-3">
               <p className="text-sm font-medium text-[var(--color-ink)]">First catalog item</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_132px]">
                 <input
@@ -352,21 +366,21 @@ export default function DashboardPage() {
               {creating ? 'Publishing storefront…' : 'Create storefront and Counter QR Till'}
             </button>
 
-            {createMsg ? <div className="specimen-alert-success">{createMsg}</div> : null}
-            {createErr ? <div className="specimen-alert-error">{createErr}</div> : null}
+            {createMsg ? <div className="dusk-alert-success">{createMsg}</div> : null}
+            {createErr ? <div className="dusk-alert-error">{createErr}</div> : null}
           </form>
         </section>
 
         {/* Local Browser Vault */}
-        <section className="specimen-frame space-y-5">
+        <section className="dusk-panel space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
             <h2>Local browser vault</h2>
-            <span className="font-mono text-xs text-[var(--color-accent)]">
+            <span className="font-mono text-xs text-[var(--color-accent-hi)]">
               parano1d-web3/master-secret-v1
             </span>
           </div>
 
-          <p className="text-sm text-[var(--color-ink-2)]">
+          <p className="text-sm text-[var(--color-muted)]">
             Matches the Parano1d browser wallet encryption schema using WebCrypto PBKDF2-SHA256
             (600,000 iterations) and AES-256-GCM inside localStorage. Your 32-byte master secret
             never leaves this browser.
@@ -374,7 +388,7 @@ export default function DashboardPage() {
 
           {vaultEnv ? (
             <div className="space-y-4">
-              <div className="specimen-well space-y-2 text-sm">
+              <div className="dusk-subwell space-y-2 text-sm">
                 <p className="font-medium text-[var(--color-ink)]">
                   Encrypted vault sealed in this browser.
                 </p>
@@ -387,15 +401,15 @@ export default function DashboardPage() {
               </div>
 
               {unlockedSecret ? (
-                <div className="specimen-code space-y-3">
-                  <p className="text-[var(--color-ink-muted)]">
+                <div className="dusk-code space-y-3">
+                  <p className="text-[var(--color-muted)]">
                     Master secret (64 hex characters, keep offline):
                   </p>
                   <p className="break-all select-all">{unlockedSecret}</p>
                   <button
                     type="button"
                     onClick={() => setUnlockedSecret('')}
-                    className="btn btn--inverted"
+                    className="btn btn--quiet"
                   >
                     Lock in memory
                   </button>
@@ -436,7 +450,10 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-4">
               <div>
-                <label htmlFor="new-passphrase" className="block text-sm font-medium text-[var(--color-ink-2)]">
+                <label
+                  htmlFor="new-passphrase"
+                  className="block text-sm font-medium text-[var(--color-ink-2)]"
+                >
                   Set vault passphrase (minimum 8 characters)
                 </label>
                 <input
@@ -462,17 +479,17 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {vaultMsg ? <div className="specimen-alert-success">{vaultMsg}</div> : null}
-          {vaultErr ? <div className="specimen-alert-error">{vaultErr}</div> : null}
+          {vaultMsg ? <div className="dusk-alert-success">{vaultMsg}</div> : null}
+          {vaultErr ? <div className="dusk-alert-error">{vaultErr}</div> : null}
         </section>
       </div>
 
       {/* Live Parano1d Mainnet Address & UTXO Inspector */}
-      <section className="space-y-6 border-t border-[var(--color-rule)] pt-12">
+      <section className="dusk-panel space-y-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2>Mainnet UTXO slot ledger.</h2>
-            <p className="mt-2 text-sm text-[var(--color-ink-2)]">
+            <p className="mt-2 text-sm text-[var(--color-muted)]">
               Direct NoidExplorer lookup preserving lossless 64-bit{' '}
               <code className="font-mono text-xs">creation_id</code> tuples for ABI 3 contract
               calls.
@@ -506,18 +523,18 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {lookupErr ? <div className="specimen-alert-error">{lookupErr}</div> : null}
+        {lookupErr ? <div className="dusk-alert-error">{lookupErr}</div> : null}
 
         {snapshot ? (
           <div className="space-y-6">
-            <div className="specimen-well flex flex-wrap items-baseline justify-between gap-6">
+            <div className="dusk-subwell flex flex-wrap items-baseline justify-between gap-6">
               <div>
                 <p className="text-xs font-medium text-[var(--color-muted)]">
                   Live confirmed balance
                 </p>
                 <p className="font-mono-fig mt-1 text-3xl text-[var(--color-ink)]">
                   {snapshot.balanceNoid}{' '}
-                  <span className="font-sans text-sm font-medium text-[var(--color-accent)]">
+                  <span className="font-sans text-sm font-medium text-[var(--color-accent-hi)]">
                     NOID
                   </span>
                 </p>
@@ -542,13 +559,22 @@ export default function DashboardPage() {
                 <tbody>
                   {snapshot.utxos.slice(0, 8).map((u) => (
                     <tr key={`${u.slotIndex}-${u.creationId}`}>
-                      <td data-label="Slot index" className="font-mono-fig text-sm text-[var(--color-ink)]">
+                      <td
+                        data-label="Slot index"
+                        className="font-mono-fig text-sm text-[var(--color-ink)]"
+                      >
                         {u.slotIndex}
                       </td>
-                      <td data-label="Creation ID (exact u64)" className="font-mono-fig text-sm text-[var(--color-ink-2)]">
+                      <td
+                        data-label="Creation ID (exact u64)"
+                        className="font-mono-fig text-sm text-[var(--color-ink-2)]"
+                      >
                         {u.creationId}
                       </td>
-                      <td data-label="Value" className="font-mono-fig text-sm text-[var(--color-accent)]">
+                      <td
+                        data-label="Value"
+                        className="font-mono-fig text-sm text-[var(--color-accent-hi)]"
+                      >
                         {u.valueNoid} NOID
                       </td>
                     </tr>
@@ -565,7 +591,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Active Storefronts List */}
-      <section className="space-y-6 border-t border-[var(--color-rule)] pt-12">
+      <section className="space-y-6">
         <h2>Live storefronts ({shops.length}).</h2>
 
         <table className="ledger-table">
@@ -581,7 +607,7 @@ export default function DashboardPage() {
             {shops.map((s) => (
               <tr key={s.slug}>
                 <td data-label="Storefront">
-                  <p className="font-editorial text-xl text-[var(--color-ink)]">{s.name}</p>
+                  <p className="font-editorial text-lg text-[var(--color-ink)]">{s.name}</p>
                   <p className="mt-1 text-xs text-[var(--color-muted)]">
                     {s.products.length} {s.products.length === 1 ? 'item' : 'items'}
                   </p>
@@ -591,15 +617,22 @@ export default function DashboardPage() {
                     {s.payoutAddress}
                   </span>
                 </td>
-                <td data-label="Starting price" className="font-mono-fig text-sm text-[var(--color-ink)]">
+                <td
+                  data-label="Starting price"
+                  className="font-mono-fig text-sm text-[var(--color-ink)] whitespace-nowrap"
+                >
                   {s.products[0]
                     ? `${formatCleanNumber(s.products[0].price)} ${s.products[0].asset}`
                     : '0 NOID'}
                 </td>
-                <td data-label="Open">
-                  <div className="flex flex-wrap gap-4 text-sm font-medium">
-                    <Link href={`/store/${s.slug}`}>Storefront</Link>
-                    <Link href={`/till/${s.slug}`}>Counter QR Till</Link>
+                <td data-label="Open" className="whitespace-nowrap">
+                  <div className="flex flex-wrap gap-3 text-sm font-medium">
+                    <Link href={`/store/${s.slug}`} className="text-[var(--color-accent-hi)]">
+                      Storefront
+                    </Link>
+                    <Link href={`/till/${s.slug}`} className="text-[var(--color-accent-2)]">
+                      Counter QR Till
+                    </Link>
                   </div>
                 </td>
               </tr>

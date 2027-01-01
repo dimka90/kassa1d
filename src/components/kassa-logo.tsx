@@ -9,11 +9,11 @@ export function KassaLogo({ size = 28 }: { size?: number }) {
       aria-hidden="true"
       className="shrink-0"
     >
-      <rect width="220" height="220" fill="var(--color-ink)" />
-      <rect x="44" y="34" width="32" height="152" fill="var(--color-paper)" />
-      <polygon points="82,110 144,34 178,34 110,114" fill="var(--color-paper)" />
-      <polygon points="102,104 132,104 180,186 144,186" fill="var(--color-paper)" />
-      <rect x="150" y="96" width="26" height="26" fill="var(--color-accent)" />
+      <rect width="220" height="220" rx="44" fill="var(--color-accent)" />
+      <rect x="46" y="38" width="30" height="144" rx="6" fill="var(--color-accent-ink)" />
+      <polygon points="82,110 142,38 176,38 110,114" fill="var(--color-accent-ink)" />
+      <polygon points="100,104 130,104 178,182 142,182" fill="var(--color-accent-ink)" />
+      <circle cx="164" cy="108" r="15" fill="var(--color-accent-2)" />
     </svg>
   );
 }

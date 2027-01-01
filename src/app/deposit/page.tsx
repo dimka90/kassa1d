@@ -21,7 +21,7 @@ interface OneClickToken {
 }
 
 interface QuoteResult {
-  mode: 'live-1click-deposit' | 'live-rate-preview';
+  mode: 'live-1click-deposit' | 'live-1click-quote' | 'live-rate-preview';
   originChain: string;
   originChainLabel: string;
   originSymbol: string;
@@ -35,6 +35,8 @@ interface QuoteResult {
   timeEstimateSeconds: number;
   deadline: string;
   solverTreasuryConfigured: boolean;
+  oneClickLiveQuote: boolean;
+  oneClickSignature?: string;
   note?: string;
 }
 
@@ -47,7 +49,7 @@ export default function DepositPage() {
   const [registryError, setRegistryError] = useState('');
 
   const [chainFilter, setChainFilter] = useState('');
-  const [selectedChain, setSelectedChain] = useState('base');
+  const [selectedChain, setSelectedChain] = useState('sol');
   const [selectedAssetId, setSelectedAssetId] = useState('');
   const [amountIn, setAmountIn] = useState('25');
   const [destAddress, setDestAddress] = useState(DEFAULT_DEMO_DEST);
@@ -96,6 +98,29 @@ export default function DepositPage() {
     setSelectedAssetId(preferred.assetId);
   }, [chainTokens]);
 
+  // Automatic 6-second live status polling whenever a live 1Click deposit address is active
+  useEffect(() => {
+    if (!quote?.depositAddress) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/multichain/quote?depositAddress=${encodeURIComponent(quote.depositAddress!)}`
+        );
+        const data = await res.json();
+        if (active && data.ok) setSwapStatus(data.status);
+      } catch {
+        // Keep polling cleanly on transient network blips
+      }
+    };
+    void poll();
+    const timer = setInterval(poll, 6000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [quote?.depositAddress]);
+
   const activeToken = useMemo(
     () => tokens.find((t) => t.assetId === selectedAssetId) || null,
     [tokens, selectedAssetId]
@@ -114,7 +139,7 @@ export default function DepositPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           originAssetId: selectedAssetId,
-          amountIn: Number(amountIn),
+          amountIn: amountIn.trim(),
           destinationParano1dAddress: destAddress,
           originRefundAddress: refundAddress.trim() || undefined,
           dry: dryMode,
@@ -155,32 +180,37 @@ export default function DepositPage() {
       <div className="audit-head">
         <div>
           <h1>Deposit from 39 chains into NOID.</h1>
-          <p className="lead mt-4 text-[var(--color-ink-2)]">
-            Live routing from the 1Click NEAR Intents registry paired with SafeTrade NOID market
-            pricing.
+          <p className="lead mt-4 text-[var(--color-muted)]">
+            Live Mainnet routing powered by the 1Click NEAR Intents API paired with SafeTrade NOID
+            market pricing.
           </p>
         </div>
-        <dl className="metric-specimen">
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Live origin chains</dt>
-            <dd className="metric-specimen-value metric-specimen-value--signal">
+
+        <div className="dusk-panel flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Live origin chains</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-accent-hi)]">
               {loadingRegistry ? 'Syncing…' : chains.length || 39}
-            </dd>
+            </p>
           </div>
-          <div className="metric-specimen-row">
-            <dt className="metric-specimen-label">Supported tokens</dt>
-            <dd className="metric-specimen-value">
+          <div>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Supported tokens</p>
+            <p className="font-mono-fig mt-1 text-2xl text-[var(--color-ink)]">
               {loadingRegistry ? 'Syncing…' : tokens.length || 235}
-            </dd>
+            </p>
           </div>
-        </dl>
+          <span className="dusk-pill-apricot">
+            <span className="dusk-dot dusk-dot--apricot" aria-hidden="true" />
+            Mainnet 1Click
+          </span>
+        </div>
       </div>
 
-      {registryError ? <div className="specimen-alert-error mt-6">{registryError}</div> : null}
+      {registryError ? <div className="dusk-alert-error mt-6">{registryError}</div> : null}
 
       <div className="audit-work-grid">
-        {/* Left: Live 39-Chain Character Grid */}
-        <section className="specimen-frame space-y-4">
+        {/* Left: Live 39-Chain Picker */}
+        <section className="dusk-panel space-y-4">
           <div className="flex items-baseline justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
             <h2>Origin chain</h2>
             <span className="font-mono-fig text-xs text-[var(--color-muted)]">
@@ -194,7 +224,7 @@ export default function DepositPage() {
             </label>
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[var(--color-muted)]"
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[var(--color-muted)]"
             />
             <input
               id="chain-filter"
@@ -207,7 +237,7 @@ export default function DepositPage() {
             />
           </div>
 
-          <div className="grid max-h-[460px] grid-cols-2 gap-px overflow-y-auto border border-[var(--color-rule)] bg-[var(--color-rule)] sm:grid-cols-3">
+          <div className="grid max-h-[460px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
             {filteredChains.map((chain) => {
               const active = chain.id === selectedChain;
               return (
@@ -216,18 +246,14 @@ export default function DepositPage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedChain(chain.id)}
-                  className={`p-3 text-left cursor-pointer ${
+                  className={`rounded-[var(--radius-inner)] border p-3 text-left transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--color-ink)] text-[var(--color-paper)]'
-                      : 'bg-[var(--color-paper)] text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]'
+                      ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-ink)]'
+                      : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)] hover:bg-[var(--color-paper-3)]'
                   }`}
                 >
                   <p className="truncate text-sm font-medium">{chain.label}</p>
-                  <p
-                    className={`mt-1 truncate font-mono-fig text-xs ${
-                      active ? 'text-[var(--color-ink-muted)]' : 'text-[var(--color-muted)]'
-                    }`}
-                  >
+                  <p className="mt-1 truncate font-mono-fig text-xs text-[var(--color-muted)]">
                     {chain.tokenCount} {chain.tokenCount === 1 ? 'asset' : 'assets'}
                   </p>
                 </button>
@@ -237,14 +263,17 @@ export default function DepositPage() {
         </section>
 
         {/* Right: Quote & Deposit Ticket */}
-        <section className="specimen-frame space-y-6">
+        <section className="dusk-panel space-y-6">
           <div className="border-b border-[var(--color-rule)] pb-3">
             <h2>Settlement parameters</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="origin-token" className="block text-sm font-medium text-[var(--color-ink-2)]">
+              <label
+                htmlFor="origin-token"
+                className="block text-sm font-medium text-[var(--color-ink-2)]"
+              >
                 Origin token ({chains.find((c) => c.id === selectedChain)?.label || selectedChain})
               </label>
               <select
@@ -263,7 +292,10 @@ export default function DepositPage() {
             </div>
 
             <div>
-              <label htmlFor="deposit-amount" className="block text-sm font-medium text-[var(--color-ink-2)]">
+              <label
+                htmlFor="deposit-amount"
+                className="block text-sm font-medium text-[var(--color-ink-2)]"
+              >
                 Deposit amount ({activeToken?.symbol || 'Token'})
               </label>
               <input
@@ -305,8 +337,11 @@ export default function DepositPage() {
           </div>
 
           <div>
-            <label htmlFor="refund-addr" className="block text-sm font-medium text-[var(--color-ink-2)]">
-              Origin-chain refund address (required for live deposit)
+            <label
+              htmlFor="refund-addr"
+              className="block text-sm font-medium text-[var(--color-ink-2)]"
+            >
+              Origin-chain refund address (required to mint a live deposit address)
             </label>
             <input
               id="refund-addr"
@@ -329,7 +364,7 @@ export default function DepositPage() {
               disabled={quoting || !destValid || !selectedAssetId}
               className="btn btn--primary"
             >
-              {quoting ? 'Fetching live rate…' : 'Preview live NOID quote'}
+              {quoting ? 'Fetching signed 1Click quote…' : 'Get live 1Click quote'}
             </button>
 
             <button
@@ -338,26 +373,32 @@ export default function DepositPage() {
               disabled={quoting || !destValid || !selectedAssetId || !refundAddress.trim()}
               className="btn btn--secondary"
             >
-              Generate live deposit address
+              Mint live deposit address
             </button>
           </div>
 
-          {quoteError ? <div className="specimen-alert-error">{quoteError}</div> : null}
+          {quoteError ? <div className="dusk-alert-error">{quoteError}</div> : null}
 
           {quote ? (
-            <div className="specimen-well space-y-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-rule-2)] pb-3">
-                <span className="specimen-stamp">
+            <div className="dusk-subwell dusk-pane-fade space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
+                <span
+                  className={
+                    quote.oneClickLiveQuote ? 'dusk-pill-signal' : 'dusk-pill-apricot'
+                  }
+                >
                   {quote.mode === 'live-1click-deposit'
                     ? 'Live 1Click deposit active'
-                    : 'Live market rate preview'}
+                    : quote.mode === 'live-1click-quote'
+                      ? 'Signed 1Click Mainnet quote'
+                      : 'Live spot rate preview'}
                 </span>
                 <span className="font-mono-fig text-xs text-[var(--color-muted)]">
-                  Estimated time {quote.timeEstimateSeconds}s
+                  Estimated settlement {quote.timeEstimateSeconds}s
                 </span>
               </div>
 
-              <div className="guide grid grid-cols-1 gap-6 border-b border-[var(--color-guide)] py-5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 border-b border-[var(--color-rule)] pb-5 sm:grid-cols-2">
                 <div>
                   <p className="text-xs font-medium text-[var(--color-muted)]">You send</p>
                   <p className="font-mono-fig mt-1 text-2xl text-[var(--color-ink)]">
@@ -371,7 +412,7 @@ export default function DepositPage() {
                   <p className="text-xs font-medium text-[var(--color-muted)]">
                     Estimated NOID settled
                   </p>
-                  <p className="font-mono-fig mt-1 text-3xl text-[var(--color-accent)]">
+                  <p className="font-mono-fig mt-1 text-3xl text-[var(--color-accent-hi)]">
                     {formatCleanNumber(quote.estimatedNoidOut, 2)} NOID
                   </p>
                   <p className="font-mono-fig mt-1 text-xs text-[var(--color-muted)]">
@@ -380,9 +421,14 @@ export default function DepositPage() {
                 </div>
               </div>
 
-              <p className="font-mono text-xs text-[var(--color-muted)]">
-                Rate source: {quote.noidPriceSource}
-              </p>
+              <div className="space-y-1 font-mono text-xs text-[var(--color-muted)]">
+                <p>Rate source: {quote.noidPriceSource}</p>
+                {quote.oneClickSignature ? (
+                  <p className="truncate text-[var(--color-accent-hi)]">
+                    1Click Ed25519 signature: {quote.oneClickSignature}
+                  </p>
+                ) : null}
+              </div>
 
               {quote.depositAddress ? (
                 <div className="flex flex-col items-start gap-6 border-t border-[var(--color-rule)] pt-5 sm:flex-row">
@@ -394,9 +440,9 @@ export default function DepositPage() {
                   <div className="min-w-0 flex-1 space-y-3">
                     <p className="text-sm font-medium text-[var(--color-ink)]">
                       Send {quote.amountInFormatted} {quote.originSymbol} on {quote.originChainLabel}{' '}
-                      to:
+                      to (auto-polling live status every 6s):
                     </p>
-                    <p className="border border-[var(--color-rule-2)] bg-[var(--color-paper)] p-3 font-mono text-xs break-all text-[var(--color-ink)]">
+                    <p className="rounded-[var(--radius-inner)] border border-[var(--color-rule-2)] bg-[var(--color-paper)] p-3 font-mono text-xs break-all text-[var(--color-ink)]">
                       {quote.depositAddress}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -415,11 +461,11 @@ export default function DepositPage() {
                         className="btn btn--quiet"
                       >
                         <RefreshCw aria-hidden="true" className="h-4 w-4" />
-                        {checkingStatus ? 'Checking…' : 'Check 1Click status'}
+                        {checkingStatus ? 'Checking…' : 'Refresh status'}
                       </button>
                     </div>
                     {swapStatus ? (
-                      <pre className="specimen-code max-h-40">
+                      <pre className="dusk-code max-h-40">
                         {JSON.stringify(swapStatus, null, 2)}
                       </pre>
                     ) : null}

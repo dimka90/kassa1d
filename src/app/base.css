@@ -23,7 +23,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
   color: var(--color-ink);
 }
 
@@ -34,13 +34,8 @@ body {
 
 a {
   color: inherit;
-  text-decoration-color: var(--color-accent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
-}
-
-a:hover {
-  text-decoration-thickness: 2px;
 }
 
 h1, h2, h3 {
@@ -49,36 +44,31 @@ h1, h2, h3 {
   font-weight: var(--display-weight);
   font-synthesis: none;
   letter-spacing: var(--tracking-display);
-  line-height: 1.02;
+  line-height: 1.05;
   overflow-wrap: break-word;
   min-width: 0;
   text-wrap: balance;
 }
 
-h1, h2 {
-  font-variation-settings: "opsz" var(--display-optical);
-}
-
 h1 {
-  max-width: 20ch;
+  max-width: 18ch;
   font-size: var(--text-display);
 }
 
 h2 {
-  max-width: 30ch;
+  max-width: 28ch;
   font-size: var(--text-section);
 }
 
 h3 {
-  max-width: 40ch;
+  max-width: 38ch;
   font-size: var(--text-title);
-  font-optical-sizing: auto;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .lead {
   font-size: var(--text-lead);
-  line-height: 1.45;
+  line-height: 1.48;
   max-width: 52ch;
 }
 
