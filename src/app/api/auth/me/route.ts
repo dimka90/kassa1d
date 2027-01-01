@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '@/lib/abuse-guards';
 import { deriveParano1dAddressFromMasterSecret } from '@/lib/parano1d-poseidon2b';
-import { sealMasterSecretForUser, verifyPrivyRequest } from '@/lib/privy-auth';
+import { sealMasterSecretForUser, setSessionCookie, verifyPrivyRequest } from '@/lib/privy-auth';
 import { mutateKitDb, readKitDb, type KitUserAccount } from '@/lib/store';
 
 export const runtime = 'nodejs';
@@ -34,10 +34,12 @@ async function provisionOrFetchAccount(req: NextRequest, emailHint?: string) {
 
   const existing = readKitDb().users[session.userId];
   if (existing && (!cleanEmail || existing.email === cleanEmail)) {
-    return NextResponse.json(
+    const res = NextResponse.json(
       { ok: true, account: publicProfile(existing), newlyCreated: false },
       { headers: { 'Cache-Control': 'no-store' } }
     );
+    setSessionCookie(res, session.userId, req);
+    return res;
   }
 
   let newlyCreated = false;
@@ -71,10 +73,12 @@ async function provisionOrFetchAccount(req: NextRequest, emailHint?: string) {
     return created;
   });
 
-  return NextResponse.json(
+  const res = NextResponse.json(
     { ok: true, account: publicProfile(account), newlyCreated },
     { headers: { 'Cache-Control': 'no-store' } }
   );
+  setSessionCookie(res, session.userId, req);
+  return res;
 }
 
 export async function GET(req: NextRequest) {

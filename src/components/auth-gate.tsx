@@ -14,13 +14,13 @@ export function AuthGate({ title, description, children }: AuthGateProps) {
   const { ready, authenticated, provisioning, account, authError, privyConfigured, signIn } =
     useKassaAuth();
 
-  if (!ready || (authenticated && provisioning && !account)) {
+  if (!ready || (authenticated && !account && !authError)) {
     return (
       <div className="audit-shell">
         <div className="kassa-container">
           <div className="mx-auto max-w-lg dusk-panel py-12 text-center">
             <p className="text-base font-semibold text-[var(--color-ink)]">
-              {authenticated ? 'Setting up your Parano1d wallet...' : 'Checking your session...'}
+              {authenticated ? 'Loading your Kassa1d wallet…' : 'Checking your session…'}
             </p>
             <p className="mt-2 text-sm text-[var(--color-muted)]">
               Just a second while we prepare your account.

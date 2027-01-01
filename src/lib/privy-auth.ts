@@ -13,11 +13,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 
 export interface VerifiedPrivySession {
   userId: string;
 }
+
+const SESSION_COOKIE_NAME = 'kassa1d_session';
+const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
@@ -40,6 +43,82 @@ function getPrivyJwks(appId: string) {
   return set;
 }
 
+function getSessionSigningKey(): Buffer {
+  const base = getWalletEncryptionKey();
+  return crypto.createHmac('sha256', base).update('kassa1d-session-cookie-v1').digest();
+}
+
+export function createSessionCookieToken(
+  userId: string,
+  nowMs = Date.now(),
+  ttlSeconds = SESSION_TTL_SECONDS
+): string {
+  const exp = Math.floor(nowMs / 1000) + ttlSeconds;
+  const payload = Buffer.from(JSON.stringify({ sub: userId, exp }), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSigningKey()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifySessionCookieToken(
+  token: string,
+  nowMs = Date.now()
+): VerifiedPrivySession | null {
+  if (!token || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+
+  try {
+    const expected = crypto
+      .createHmac('sha256', getSessionSigningKey())
+      .update(payload)
+      .digest();
+    const provided = Buffer.from(sig, 'base64url');
+    if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+      return null;
+    }
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub?: unknown;
+      exp?: unknown;
+    };
+    const sub = typeof parsed.sub === 'string' ? parsed.sub.trim() : '';
+    const exp = typeof parsed.exp === 'number' ? parsed.exp : 0;
+    if (!sub || exp <= Math.floor(nowMs / 1000)) return null;
+    return { userId: sub };
+  } catch {
+    return null;
+  }
+}
+
+function isHttpsRequest(req?: NextRequest): boolean {
+  if (!req) return process.env.NODE_ENV === 'production';
+  const fwd = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (fwd) return fwd === 'https';
+  return req.nextUrl.protocol === 'https:';
+}
+
+export function setSessionCookie(res: NextResponse, userId: string, req?: NextRequest): void {
+  const token = createSessionCookieToken(userId);
+  res.cookies.set(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/',
+    maxAge: SESSION_TTL_SECONDS,
+  });
+}
+
+export function clearSessionCookie(res: NextResponse, req?: NextRequest): void {
+  res.cookies.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/',
+    maxAge: 0,
+  });
+}
+
 export function extractBearerToken(req: NextRequest): string | null {
   const auth = req.headers.get('authorization')?.trim() || '';
   if (auth.toLowerCase().startsWith('bearer ')) {
@@ -51,28 +130,35 @@ export function extractBearerToken(req: NextRequest): string | null {
 }
 
 /**
- * Verifies the Privy access token on the request using Privy's official public JWKS.
- * Fails closed (returns null) if Privy is unconfigured or the token is missing/invalid.
+ * Verifies the user's session via either:
+ * 1. A cryptographically verified Privy ES256 access token (JWKS), or
+ * 2. Our signed HttpOnly `kassa1d_session` cookie minted right after Privy sign-in.
+ * Fails closed (returns null) if neither is valid.
  */
 export async function verifyPrivyRequest(req: NextRequest): Promise<VerifiedPrivySession | null> {
   const appId = getPrivyAppId();
-  if (!appId) return null;
-
   const token = extractBearerToken(req);
-  if (!token) return null;
 
-  try {
-    const jwks = getPrivyJwks(appId);
-    const { payload } = await jwtVerify(token, jwks, {
-      issuer: 'privy.io',
-      audience: appId,
-    });
-    const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
-    if (!sub) return null;
-    return { userId: sub };
-  } catch {
-    return null;
+  if (appId && token) {
+    try {
+      const jwks = getPrivyJwks(appId);
+      const { payload } = await jwtVerify(token, jwks, {
+        issuer: 'privy.io',
+        audience: appId,
+      });
+      const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
+      if (sub) return { userId: sub };
+    } catch {
+      // Fall through to check our signed HttpOnly session cookie
+    }
   }
+
+  const sessionCookie = req.cookies.get(SESSION_COOKIE_NAME)?.value?.trim();
+  if (sessionCookie) {
+    return verifySessionCookieToken(sessionCookie);
+  }
+
+  return null;
 }
 
 // --- Server-side AES-256-GCM encryption for each user's Parano1d master secret ---

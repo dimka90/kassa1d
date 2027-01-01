@@ -18,7 +18,12 @@ import { compileAndVerifyPruvContract, PRUV_TEMPLATES } from '../src/lib/pruv-co
 import { parano1dChainAdapter } from '../src/lib/chain-adapter.ts';
 import { deriveParano1dAddressFromMasterSecret } from '../src/lib/parano1d-poseidon2b.ts';
 import { isDisposableEmail } from '../src/lib/abuse-guards.ts';
-import { sealMasterSecretForUser, unsealMasterSecretForUser } from '../src/lib/privy-auth.ts';
+import {
+  createSessionCookieToken,
+  sealMasterSecretForUser,
+  unsealMasterSecretForUser,
+  verifySessionCookieToken,
+} from '../src/lib/privy-auth.ts';
 
 test('Parano1d bech32m validates canonical mainnet addresses and rejects invalid forms', () => {
   const mainnetAddr = 'o1sk6hjgwlwpmcakadasu5g7dwqcmdzvk74h687dc26ec6zd204teswyr5zm';
@@ -203,4 +208,15 @@ test('Disposable email guard blocks temporary mail domains and allows regular ad
   assert.equal(isDisposableEmail('tester@mailinator.com'), true);
   assert.equal(isDisposableEmail('anon@yopmail.com'), true);
   assert.equal(isDisposableEmail('founder@gmail.com'), false);
+});
+
+test('Signed HttpOnly session cookie verifies valid users and rejects tampering or expiry', () => {
+  const now = 1_798_800_000_000;
+  const tok = createSessionCookieToken('did:privy:user-session-1', now, 3600);
+  const ok = verifySessionCookieToken(tok, now + 10_000);
+  assert.deepEqual(ok, { userId: 'did:privy:user-session-1' });
+
+  const tampered = tok.slice(0, -1) + (tok.endsWith('a') ? 'b' : 'a');
+  assert.equal(verifySessionCookieToken(tampered, now + 10_000), null);
+  assert.equal(verifySessionCookieToken(tok, now + 3_700_000), null);
 });

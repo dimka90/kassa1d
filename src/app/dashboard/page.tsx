@@ -55,10 +55,12 @@ function DashboardWorkspace() {
   const refreshMyShops = useCallback(async () => {
     setShopsLoading(true);
     try {
-      const token = await getAccessToken();
-      if (!token) return;
+      const token = await getAccessToken().catch(() => null);
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/shops?mine=1', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers,
       });
       const data = await res.json();
       if (res.ok && data.ok && Array.isArray(data.shops)) {
@@ -99,15 +101,14 @@ function DashboardWorkspace() {
     setCreateMsg('');
     setCreateErr('');
     try {
-      const token = await getAccessToken();
-      if (!token) throw new Error('Please sign in again before launching a store.');
+      const token = await getAccessToken().catch(() => null);
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
 
       const res = await fetch('/api/shops', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({
           name: shopName,
           category,

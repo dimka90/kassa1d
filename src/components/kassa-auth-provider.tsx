@@ -10,7 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
+import { PrivyProvider, useLogin, usePrivy, type PrivyClientConfig } from '@privy-io/react-auth';
 import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '@/lib/abuse-guards';
 
 export interface KassaAccount {
@@ -38,6 +38,24 @@ interface KassaAuthContextValue {
   importMasterSecret: (masterSecretHex: string) => Promise<KassaAccount>;
 }
 
+const ACCOUNT_CACHE_KEY = 'kassa1d.account.cache.v1';
+
+// Hoisted module-level Privy config so PrivyProvider never resets across re-renders
+const PRIVY_CONFIG: PrivyClientConfig = {
+  loginMethods: ['email', 'google'],
+  appearance: {
+    theme: 'light',
+    accentColor: '#5242B8',
+    landingHeader: 'Sign in to Kassa1d',
+    loginMessage:
+      'Continue with Google or an email code. We automatically create a Parano1d wallet for your account.',
+  },
+  embeddedWallets: {
+    ethereum: { createOnLogin: 'off' },
+    solana: { createOnLogin: 'off' },
+  },
+};
+
 const KassaAuthContext = createContext<KassaAuthContextValue | null>(null);
 
 export function useKassaAuth(): KassaAuthContextValue {
@@ -55,22 +73,100 @@ function getPrivyEmail(user: ReturnType<typeof usePrivy>['user']): string | null
   return null;
 }
 
+function readCachedAccount(): KassaAccount | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(ACCOUNT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<KassaAccount>;
+    if (parsed.userId && parsed.walletAddress) return parsed as KassaAccount;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAccount(acc: KassaAccount | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (acc) window.sessionStorage.setItem(ACCOUNT_CACHE_KEY, JSON.stringify(acc));
+    else window.sessionStorage.removeItem(ACCOUNT_CACHE_KEY);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { ready, authenticated, user, logout, getAccessToken } = usePrivy();
-  const [account, setAccount] = useState<KassaAccount | null>(null);
+  const { ready: privyReady, authenticated: privyAuthed, user, logout, getAccessToken } = usePrivy();
+
+  const [account, setAccountState] = useState<KassaAccount | null>(null);
+  const [cookieChecked, setCookieChecked] = useState(false);
   const [provisioning, setProvisioning] = useState(false);
   const [authError, setAuthError] = useState('');
   const [walletDrawerOpen, setWalletDrawerOpen] = useState(false);
   const lastProvisionedSubRef = useRef<string | null>(null);
+  const signedOutExplicitlyRef = useRef(false);
+
+  const setAccount = useCallback((next: KassaAccount | null) => {
+    setAccountState(next);
+    writeCachedAccount(next);
+  }, []);
+
+  const consumePostLoginRedirect = useCallback(() => {
+    try {
+      const target = window.sessionStorage.getItem('kassa1d.postLoginRedirect');
+      if (target) {
+        window.sessionStorage.removeItem('kassa1d.postLoginRedirect');
+        router.push(target);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [router]);
+
+  // 1. Immediately hydrate from our signed HttpOnly `kassa1d_session` cookie on page refresh
+  useEffect(() => {
+    let active = true;
+    const cached = readCachedAccount();
+    if (cached) setAccountState(cached);
+
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (res.ok && data.ok && data.account) {
+          setAccount(data.account as KassaAccount);
+          lastProvisionedSubRef.current = data.account.userId;
+        } else if (!privyAuthed) {
+          setAccount(null);
+        }
+      } catch {
+        // Keep silent; Privy sync below can still authenticate
+      } finally {
+        if (active) setCookieChecked(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { login } = useLogin({
     onComplete: () => {
+      signedOutExplicitlyRef.current = false;
       try {
-        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
+        const target = window.sessionStorage.getItem('kassa1d.postLoginRedirect');
         if (target) {
-          sessionStorage.removeItem('kassa1d.postLoginRedirect');
+          window.sessionStorage.removeItem('kassa1d.postLoginRedirect');
           router.push(target);
           return;
         }
@@ -88,15 +184,11 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
   });
 
   const provisionAccount = useCallback(async (): Promise<KassaAccount | null> => {
-    if (!authenticated) {
-      setAccount(null);
-      return null;
-    }
-
     const email = getPrivyEmail(user);
     if (email && isDisposableEmail(email)) {
       setAuthError(DISPOSABLE_EMAIL_ERROR);
-      await logout();
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      await logout().catch(() => {});
       setAccount(null);
       return null;
     }
@@ -104,34 +196,27 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
     setProvisioning(true);
     setAuthError('');
     try {
-      const token = await getAccessToken();
-      if (!token) throw new Error('Could not read your sign-in session. Please sign in again.');
+      const token = privyAuthed ? await getAccessToken().catch(() => null) : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
 
       const res = await fetch('/api/auth/me', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.account) {
         if (res.status === 403) {
-          await logout();
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+          await logout().catch(() => {});
         }
         throw new Error(data.error || 'Could not set up your Kassa1d wallet.');
       }
-      setAccount(data.account);
-      try {
-        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
-        if (target) {
-          sessionStorage.removeItem('kassa1d.postLoginRedirect');
-          router.push(target);
-        }
-      } catch {
-        // Ignore storage restrictions
-      }
+      setAccount(data.account as KassaAccount);
+      lastProvisionedSubRef.current = data.account.userId;
+      consumePostLoginRedirect();
       return data.account as KassaAccount;
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Could not set up your Kassa1d wallet.');
@@ -139,27 +224,23 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
     } finally {
       setProvisioning(false);
     }
-  }, [authenticated, getAccessToken, logout, user]);
+  }, [privyAuthed, getAccessToken, logout, user, setAccount, consumePostLoginRedirect]);
 
+  // 2. Whenever Privy finishes authenticating a new user, provision & mint HttpOnly session cookie
   useEffect(() => {
-    if (!ready) return;
-    if (!authenticated) {
-      lastProvisionedSubRef.current = null;
-      setAccount(null);
-      setWalletDrawerOpen(false);
-      return;
-    }
+    if (!privyReady || !privyAuthed || signedOutExplicitlyRef.current) return;
     const sub = user?.id || null;
     if (sub && lastProvisionedSubRef.current === sub && account) return;
-    lastProvisionedSubRef.current = sub;
+    if (sub) lastProvisionedSubRef.current = sub;
     void provisionAccount();
-  }, [ready, authenticated, user?.id, account, provisionAccount]);
+  }, [privyReady, privyAuthed, user?.id, account, provisionAccount]);
 
   const signIn = useCallback(() => {
+    signedOutExplicitlyRef.current = false;
     setAuthError('');
     try {
       if (pathname === '/') {
-        sessionStorage.setItem('kassa1d.postLoginRedirect', '/dashboard');
+        window.sessionStorage.setItem('kassa1d.postLoginRedirect', '/dashboard');
       }
     } catch {
       // Ignore storage restrictions
@@ -168,18 +249,22 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
   }, [login, pathname]);
 
   const signOut = useCallback(async () => {
+    signedOutExplicitlyRef.current = true;
     setWalletDrawerOpen(false);
     setAccount(null);
     lastProvisionedSubRef.current = null;
-    await logout();
-  }, [logout]);
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    await logout().catch(() => {});
+  }, [logout, setAccount]);
 
   const exportMasterSecret = useCallback(async () => {
-    const token = await getAccessToken();
-    if (!token) throw new Error('Please sign in again before revealing your secret key.');
+    const token = privyAuthed ? await getAccessToken().catch(() => null) : null;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch('/api/auth/wallet/export', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers,
     });
     const data = await res.json();
     if (!res.ok || !data.ok || !data.masterSecretHex) {
@@ -189,47 +274,41 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
       walletAddress: String(data.walletAddress),
       masterSecretHex: String(data.masterSecretHex),
     };
-  }, [getAccessToken]);
+  }, [privyAuthed, getAccessToken]);
 
   const importMasterSecret = useCallback(
     async (masterSecretHex: string) => {
-      const token = await getAccessToken();
-      if (!token) throw new Error('Please sign in again before importing a wallet.');
+      const token = privyAuthed ? await getAccessToken().catch(() => null) : null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/auth/wallet/import', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({
           masterSecretHex,
-          email: getPrivyEmail(user),
+          email: getPrivyEmail(user) || account?.email || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.account) {
         throw new Error(data.error || 'Could not import that Parano1d secret key.');
       }
-      setAccount(data.account);
-      try {
-        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
-        if (target) {
-          sessionStorage.removeItem('kassa1d.postLoginRedirect');
-          router.push(target);
-        }
-      } catch {
-        // Ignore storage restrictions
-      }
+      setAccount(data.account as KassaAccount);
       return data.account as KassaAccount;
     },
-    [getAccessToken, user]
+    [privyAuthed, getAccessToken, user, account?.email, setAccount]
   );
+
+  // Consider the user authenticated if EITHER our verified HttpOnly cookie restored `account` OR Privy is authenticated
+  const effectiveAuthenticated = Boolean(account) || privyAuthed;
+  const effectiveReady = cookieChecked && (Boolean(account) || privyReady);
 
   const value = useMemo<KassaAuthContextValue>(
     () => ({
       privyConfigured: true,
-      ready,
-      authenticated,
+      ready: effectiveReady,
+      authenticated: effectiveAuthenticated,
       provisioning,
       account,
       authError,
@@ -243,8 +322,8 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
       importMasterSecret,
     }),
     [
-      ready,
-      authenticated,
+      effectiveReady,
+      effectiveAuthenticated,
       provisioning,
       account,
       authError,
@@ -305,23 +384,7 @@ export function KassaAuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <PrivyProvider
-      appId={appId}
-      config={{
-        loginMethods: ['email', 'google'],
-        appearance: {
-          theme: 'light',
-          accentColor: '#5242B8',
-          landingHeader: 'Sign in to Kassa1d',
-          loginMessage:
-            'Continue with Google or an email code. We automatically create a Parano1d wallet for your account.',
-        },
-        embeddedWallets: {
-          ethereum: { createOnLogin: 'off' },
-          solana: { createOnLogin: 'off' },
-        },
-      }}
-    >
+    <PrivyProvider appId={appId} config={PRIVY_CONFIG}>
       <PrivyBackedAuthInner>{children}</PrivyBackedAuthInner>
     </PrivyProvider>
   );
