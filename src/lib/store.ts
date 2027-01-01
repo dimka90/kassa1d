@@ -1,0 +1,188 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { PortableCommerceReceipt } from './receipt-verifier';
+import type { PruvTemplateId } from './pruv-contracts';
+
+export interface KitProduct {
+  id: string;
+  name: string;
+  price: number;
+  asset: string;
+  description: string;
+  escrowTemplate?: PruvTemplateId;
+  imageUrl?: string;
+}
+
+export interface KitShop {
+  slug: string;
+  name: string;
+  category: string;
+  city: string;
+  payoutAddress: string;
+  verified: boolean;
+  escrowEnabled: boolean;
+  defaultEscrowTemplate: PruvTemplateId;
+  products: KitProduct[];
+  createdAt: string;
+}
+
+export interface KitOrder {
+  id: string;
+  shopSlug: string;
+  item: string;
+  amount: number;
+  asset: string;
+  txHash: string;
+  payer?: string;
+  paymentRail: string;
+  verifiedOnChain: boolean;
+  receipt?: PortableCommerceReceipt;
+  createdAt: string;
+}
+
+export interface TrackedPruvInstance {
+  id: string;
+  templateId: PruvTemplateId;
+  contractName: string;
+  openingHex?: string;
+  slotIndex?: number;
+  creationId?: string;
+  buyerAddress: string;
+  merchantAddress: string;
+  expiryHeight: number;
+  artifactDigest: string;
+  verificationMode: 'live-pruv-z3' | 'verified-artifact';
+  createdAt: string;
+}
+
+export interface KitDb {
+  shops: KitShop[];
+  orders: KitOrder[];
+  pruvInstances: TrackedPruvInstance[];
+}
+
+const DATA_DIR =
+  process.env.KASSA1D_DATA_DIR?.trim() ||
+  process.env.COMMERCE_DATA_DIR?.trim() ||
+  path.join(process.cwd(), '.kassa1d-data');
+const DB_PATH = path.join(DATA_DIR, 'db.json');
+
+const SEED_MERCHANT_KOLA = 'o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj';
+const SEED_MERCHANT_NODE = 'o1sk6hjgwlwpmcakadasu5g7dwqcmdzvk74h687dc26ec6zd204teswyr5zm';
+
+const SEED_DB: KitDb = {
+  shops: [
+    {
+      slug: 'kola-studio',
+      name: 'Kola Studio Goods',
+      category: 'Design & Merch',
+      city: 'Jos',
+      payoutAddress: SEED_MERCHANT_KOLA,
+      verified: true,
+      escrowEnabled: true,
+      defaultEscrowTemplate: 'kassa_escrow',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      products: [
+        {
+          id: 'prod-1',
+          name: 'Studio Ceramic Pour-Over',
+          price: 48,
+          asset: 'NOID',
+          escrowTemplate: 'kassa_escrow',
+          description:
+            'Hand-glazed matte ceramic dripper backed by Z3-verified Pruv delivery escrow and an offline O(1) receipt.',
+        },
+        {
+          id: 'prod-2',
+          name: 'Heavyweight Archival Tote',
+          price: 24,
+          asset: 'NOID',
+          escrowTemplate: 'kassa_escrow',
+          description:
+            '16oz organic cotton tote with verifiable merchant proof-of-purchase that survives chain pruning.',
+        },
+        {
+          id: 'prod-3',
+          name: '10-Visit Coffee Club Pass',
+          price: 50,
+          asset: 'NOID',
+          escrowTemplate: 'kassa_pass',
+          description:
+            'Prepaid metered tab (5 NOID max per visit, 10 visits cap, automatic refund of unspent balance at expiry).',
+        },
+      ],
+    },
+    {
+      slug: 'noid-hardware-lab',
+      name: 'Noid Hardware Lab',
+      category: 'Node & Security Gear',
+      city: 'Global Shipping',
+      payoutAddress: SEED_MERCHANT_NODE,
+      verified: true,
+      escrowEnabled: true,
+      defaultEscrowTemplate: 'kassa_milestone',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      products: [
+        {
+          id: 'hw-1',
+          name: 'Stainless Seed Backup Plate',
+          price: 85,
+          asset: 'NOID',
+          escrowTemplate: 'kassa_escrow',
+          description:
+            'Laser-etched 64-char hex Parano1d master secret archive plate with tamper-evident sleeve.',
+        },
+        {
+          id: 'hw-2',
+          name: 'Custom Node Deployment Retainer',
+          price: 150,
+          asset: 'NOID',
+          escrowTemplate: 'kassa_milestone',
+          description:
+            'Staged 3-milestone ABI 3 escrow for dedicated Parano1d full node & prover setup.',
+        },
+      ],
+    },
+  ],
+  orders: [],
+  pruvInstances: [],
+};
+
+function ensureDbFile() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(DB_PATH)) {
+    fs.writeFileSync(DB_PATH, JSON.stringify(SEED_DB, null, 2), 'utf8');
+  }
+}
+
+export function readKitDb(): KitDb {
+  ensureDbFile();
+  try {
+    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<KitDb>;
+    return {
+      shops: Array.isArray(parsed.shops) && parsed.shops.length > 0 ? parsed.shops : SEED_DB.shops,
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      pruvInstances: Array.isArray(parsed.pruvInstances) ? parsed.pruvInstances : [],
+    };
+  } catch {
+    return structuredClone(SEED_DB);
+  }
+}
+
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+export function mutateKitDb<T>(fn: (db: KitDb) => T): Promise<T> {
+  const next = writeQueue.then(() => {
+    const db = readKitDb();
+    const result = fn(db);
+    const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DB_PATH);
+    return result;
+  });
+  writeQueue = next.catch(() => {});
+  return next;
+}
