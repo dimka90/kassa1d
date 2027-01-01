@@ -214,7 +214,7 @@ function DashboardWorkspace() {
             className="btn btn--primary"
           >
             <Wallet className="h-4 w-4" aria-hidden="true" />
-            Manage wallet &amp; backup
+            Manage wallet
           </button>
         </div>
       </section>
@@ -356,7 +356,7 @@ function DashboardWorkspace() {
 
           {shopsLoading ? (
             <p className="py-8 text-center text-sm text-[var(--color-muted)]">
-              Loading your storefronts...
+              Loading your storefronts…
             </p>
           ) : myShops.length === 0 ? (
             <div className="dusk-subwell py-8 text-center">

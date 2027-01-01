@@ -265,9 +265,9 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                   href={vault.basescanVaultUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary whitespace-nowrap"
                 >
-                  Inspect vault on BaseScan Sepolia
+                  View on BaseScan
                   <ExternalLink aria-hidden="true" className="h-4 w-4" />
                 </a>
               </p>

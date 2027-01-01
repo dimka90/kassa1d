@@ -319,7 +319,7 @@ function DepositWorkspace() {
 
           {loadingTokens ? (
             <div className="py-12 text-center text-sm text-[var(--color-muted)]">
-              Loading supported networks...
+              Loading supported networks…
             </div>
           ) : (
             <div className="grid max-h-[430px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">

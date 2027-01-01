@@ -82,7 +82,7 @@ export function SiteHeader() {
       </div>
 
       {open ? (
-        <div className="lg:hidden pointer-events-auto mx-auto mt-2 max-w-[920px] rounded-[24px] border border-[var(--color-rule-2)] bg-[var(--color-paper-2)] p-4 shadow-2xl">
+        <div className="lg:hidden pointer-events-auto mx-auto mt-2 max-w-[920px] rounded-[24px] border border-[var(--color-rule-2)] bg-[var(--color-card)] p-4">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {[
               ...NAV_ITEMS,
@@ -106,7 +106,7 @@ export function SiteHeader() {
                     setOpen(false);
                     setWalletDrawerOpen(true);
                   }}
-                  className="btn btn--primary w-full"
+                  className="btn btn--primary w-full whitespace-nowrap"
                 >
                   <Wallet className="h-4 w-4" aria-hidden="true" />
                   My wallet ({shortParano1dAddress(account.walletAddress, 4)})
@@ -118,9 +118,9 @@ export function SiteHeader() {
                     setOpen(false);
                     signIn();
                   }}
-                  className="btn btn--primary w-full"
+                  className="btn btn--primary w-full whitespace-nowrap"
                 >
-                  Sign in with Email or Google
+                  Sign in
                 </button>
               )}
             </div>

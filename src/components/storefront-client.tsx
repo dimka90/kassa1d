@@ -262,7 +262,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   }}
                   className="btn btn--secondary w-full"
                 >
-                  Pay with NOID or 39 chains
+                  Pay now
                 </button>
               </div>
             </article>

@@ -78,7 +78,7 @@ export function AuthGate({ title, description, children }: AuthGateProps) {
 
             <div className="mt-7 flex flex-wrap gap-3">
               <button type="button" onClick={signIn} className="btn btn--primary">
-                Continue with Email or Google
+                Sign in
               </button>
             </div>
 
