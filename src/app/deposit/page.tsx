@@ -10,7 +10,6 @@ import {
   Copy,
   RefreshCw,
   Search,
-  Wallet,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
@@ -451,9 +450,9 @@ function DepositWorkspace() {
                         {loadingTokens ? 'Loading networks…' : chainName}
                       </p>
                       <p className="truncate text-xs text-[var(--color-muted)]">
-                        {activeChainObj
-                          ? `${activeChainObj.tokenCount} tokens available`
-                          : 'Pick any supported chain'}
+                        {activeChainObj && activeChainObj.sampleSymbols.length > 0
+                          ? activeChainObj.sampleSymbols.slice(0, 3).join(', ')
+                          : 'Select network'}
                       </p>
                     </div>
                   </div>
@@ -547,8 +546,14 @@ function DepositWorkspace() {
                               </span>
                               <span className="truncate text-sm font-medium">{c.label}</span>
                             </div>
-                            <span className="shrink-0 text-xs text-[var(--color-muted)]">
-                              {c.tokenCount} tokens
+                            <span className="flex shrink-0 items-center gap-2 text-xs text-[var(--color-muted)]">
+                              <span>{c.sampleSymbols.slice(0, 2).join(', ')}</span>
+                              {isSelected ? (
+                                <Check
+                                  className="h-3.5 w-3.5 text-[var(--color-accent-deep)]"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
                             </span>
                           </button>
                         );
@@ -559,17 +564,17 @@ function DepositWorkspace() {
               </div>
 
               {/* Tactile "You send" Amount + Token Box */}
-              <div className="rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-paper)] p-4">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-                  <label htmlFor="deposit-amount" className="font-medium">
-                    You send
+                  <label htmlFor="deposit-amount" className="font-medium text-[var(--color-ink-2)]">
+                    Amount to send
                   </label>
                   <span>
                     {quote ? `About $${quote.estimatedUsd.toFixed(2)} USD` : chainName}
                   </span>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-card)] px-4 py-2.5 transition-colors focus-within:border-[var(--color-accent)]">
                   <input
                     id="deposit-amount"
                     type="number"
@@ -578,15 +583,15 @@ function DepositWorkspace() {
                     step="any"
                     value={amountIn}
                     onChange={(e) => setAmountIn(e.target.value)}
-                    placeholder="25"
-                    className="font-mono-fig w-full min-w-0 bg-transparent text-3xl font-bold text-[var(--color-ink)] focus:outline-none"
+                    placeholder="Enter amount"
+                    className="font-mono-fig w-full min-w-0 bg-transparent text-2xl font-bold text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:outline-none"
                   />
 
                   <select
                     aria-label={`Select token on ${chainName}`}
                     value={selectedToken?.assetId || ''}
                     onChange={(e) => setSelectedAssetId(e.target.value)}
-                    className="shrink-0 rounded-full border border-[var(--color-rule-2)] bg-[var(--color-card)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] cursor-pointer"
+                    className="shrink-0 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-3.5 py-2 text-sm font-semibold text-[var(--color-ink)] cursor-pointer"
                   >
                     {chainTokens.map((t) => (
                       <option key={t.assetId} value={t.assetId}>
@@ -597,7 +602,7 @@ function DepositWorkspace() {
                 </div>
 
                 {/* Preset Quick Amounts */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {AMOUNT_PRESETS.map((preset) => {
                     const active = amountIn === preset;
                     return (
@@ -743,39 +748,13 @@ function DepositWorkspace() {
               </button>
 
               {quote ? (
-                <div className="flex items-center justify-between text-xs text-[var(--color-muted)]">
-                  <span>1 NOID = ${quote.noidUsdRate.toFixed(4)} USD</span>
-                  <button
-                    type="button"
-                    onClick={() => setWalletDrawerOpen(true)}
-                    className="inline-flex items-center gap-1 font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
-                  >
-                    <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                    My wallet
-                  </button>
-                </div>
+                <p className="text-center text-xs text-[var(--color-muted)]">
+                  Live rate: 1 NOID = ${quote.noidUsdRate.toFixed(4)} USD
+                </p>
               ) : null}
             </>
           )}
         </section>
-
-        {/* Quiet Collapsible Technical Proof Drawer Below the Card (for Judges) */}
-        {quote ? (
-          <details className="mt-4 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-card)] px-4 py-3 text-xs text-[var(--color-muted)]">
-            <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[var(--color-ink-2)]">
-              <span>Quote proof details</span>
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </summary>
-            <div className="mt-3 space-y-1.5 border-t border-[var(--color-rule)] pt-3 font-mono">
-              <p>Route: 1Click NEAR Intents ({quote.originChainLabel} to Parano1d NOID)</p>
-              <p>Market feed: {quote.noidPriceSource}</p>
-              <p className="break-all">Asset ID: {quote.originAssetId}</p>
-              {quote.oneClickSignature ? (
-                <p className="truncate">Quote signature: {quote.oneClickSignature}</p>
-              ) : null}
-            </div>
-          </details>
-        ) : null}
       </div>
     </div>
   );
