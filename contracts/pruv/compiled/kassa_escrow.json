@@ -1,0 +1,101 @@
+{
+  "definition": {
+    "claim_authority": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "claim_can_close": true,
+    "claim_can_continue": false,
+    "claim_recipient": "o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj",
+    "deadline_height": 467280,
+    "max_fee_micronoid": 1000000,
+    "max_payout_micronoid": 0,
+    "min_retained_micronoid": 0,
+    "program": [
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "terminal",
+        "opcode": "assert_equal",
+        "predicate": {
+          "inverted": false,
+          "source": "before_deadline"
+        },
+        "right": "one"
+      },
+      {
+        "destination": "state0",
+        "immediate": "447140",
+        "left": "immediate",
+        "opcode": "assert_less_or_equal",
+        "predicate": {
+          "inverted": false,
+          "source": "before_deadline"
+        },
+        "right": "height"
+      },
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "state0",
+        "opcode": "assert_equal",
+        "predicate": {
+          "inverted": false,
+          "source": "before_deadline"
+        },
+        "right": "zero"
+      },
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "one",
+        "opcode": "move",
+        "predicate": {
+          "inverted": false,
+          "source": "before_deadline"
+        },
+        "right": "zero"
+      },
+      {
+        "destination": "state1",
+        "immediate": "0",
+        "left": "state1",
+        "opcode": "max",
+        "predicate": {
+          "inverted": false,
+          "source": "before_deadline"
+        },
+        "right": "height"
+      },
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "terminal",
+        "opcode": "assert_equal",
+        "predicate": {
+          "inverted": true,
+          "source": "before_deadline"
+        },
+        "right": "one"
+      },
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "state0",
+        "opcode": "assert_equal",
+        "predicate": {
+          "inverted": true,
+          "source": "before_deadline"
+        },
+        "right": "zero"
+      }
+    ],
+    "recovery_authority": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "recovery_can_close": true,
+    "recovery_can_continue": false,
+    "recovery_recipient": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "state": [
+      "0",
+      "0"
+    ],
+    "unrestricted_payout_recipient": false
+  },
+  "kind": "custom_program"
+}

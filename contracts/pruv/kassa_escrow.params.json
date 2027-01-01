@@ -1,0 +1,7 @@
+{
+  "buyer_key": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+  "merchant_key": "o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj",
+  "min_confirm_height": "447140",
+  "expiry_height": "467280",
+  "max_fee": "1000000"
+}

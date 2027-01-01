@@ -1,0 +1,68 @@
+{
+  "definition": {
+    "claim_authority": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "claim_can_close": false,
+    "claim_can_continue": true,
+    "claim_recipient": "o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj",
+    "deadline_height": 533520,
+    "max_fee_micronoid": 1000000,
+    "max_payout_micronoid": 15000000,
+    "min_retained_micronoid": 0,
+    "program": [
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "state1",
+        "opcode": "assert_less_or_equal",
+        "predicate": {
+          "inverted": true,
+          "source": "terminal"
+        },
+        "right": "height"
+      },
+      {
+        "destination": "state0",
+        "immediate": "15000000",
+        "left": "payout",
+        "opcode": "assert_equal",
+        "predicate": {
+          "inverted": true,
+          "source": "terminal"
+        },
+        "right": "immediate"
+      },
+      {
+        "destination": "state0",
+        "immediate": "0",
+        "left": "state0",
+        "opcode": "add",
+        "predicate": {
+          "inverted": true,
+          "source": "terminal"
+        },
+        "right": "payout"
+      },
+      {
+        "destination": "state1",
+        "immediate": "2880",
+        "left": "height",
+        "opcode": "add",
+        "predicate": {
+          "inverted": true,
+          "source": "terminal"
+        },
+        "right": "immediate"
+      }
+    ],
+    "recovery_authority": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "recovery_can_close": true,
+    "recovery_can_continue": false,
+    "recovery_recipient": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+    "state": [
+      "0",
+      "447200"
+    ],
+    "unrestricted_payout_recipient": false
+  },
+  "kind": "custom_program"
+}

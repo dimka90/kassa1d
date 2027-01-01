@@ -1,0 +1,40 @@
+contract KassaPrepaidPass {
+    param merchant_key: address;
+    param buyer_key: address;
+    param expiry_height: u64;
+    param pass_budget: u64;
+    param per_visit_cap: u64;
+    param max_visits: u64;
+    param max_fee: u64;
+
+    state remaining: u64 = pass_budget;
+    state visits: u64 = 0;
+
+    policy {
+        claim_authority = merchant_key;
+        recovery_authority = buyer_key;
+        claim_recipient = merchant_key;
+        recovery_recipient = buyer_key;
+        deadline_height = expiry_height;
+        max_fee_micronoid = max_fee;
+        max_payout_micronoid = per_visit_cap;
+        min_retained_micronoid = 0;
+        claim_can_continue = true;
+        claim_can_close = false;
+        recovery_can_continue = false;
+        recovery_can_close = true;
+        unrestricted_payout_recipient = false;
+    }
+
+    call {
+        when !terminal {
+            require visits < max_visits;
+            require payout <= per_visit_cap;
+            remaining -= payout + fee;
+            visits += 1;
+        }
+    }
+
+    ensures remaining <= old(remaining);
+    ensures visits >= old(visits);
+}

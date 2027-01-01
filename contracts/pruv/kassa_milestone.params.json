@@ -1,0 +1,9 @@
+{
+  "buyer_key": "o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8z8qsqz3xse",
+  "merchant_key": "o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj",
+  "first_unlock_height": "447200",
+  "cooldown_blocks": "2880",
+  "tranche_amount": "15000000",
+  "expiry_height": "533520",
+  "max_fee": "1000000"
+}
