@@ -1,19 +1,21 @@
 import type { Metadata } from 'next';
-import { Geist_Mono, Wix_Madefor_Display, Wix_Madefor_Text } from 'next/font/google';
+import { Geist_Mono, Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { BRAND } from '@/config/brand';
 import './globals.css';
 
-const wixDisplay = Wix_Madefor_Display({
-  variable: '--font-wix-display',
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: '--font-jakarta',
   subsets: ['latin'],
+  weight: ['500', '600', '700'],
   display: 'swap',
 });
 
-const wixText = Wix_Madefor_Text({
-  variable: '--font-wix-text',
+const inter = Inter({
+  variable: '--font-inter',
   subsets: ['latin'],
+  weight: ['400', '500', '600'],
   display: 'swap',
 });
 
@@ -33,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${wixDisplay.variable} ${wixText.variable} ${geistMono.variable}`}
+      className={`${plusJakarta.variable} ${inter.variable} ${geistMono.variable}`}
     >
       <body className="min-h-screen flex flex-col">
         <a className="skip" href="#main">
