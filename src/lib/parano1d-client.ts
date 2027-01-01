@@ -3,7 +3,7 @@
  * Zero mock data: every network metric, UTXO, native asset, price, and tx query hits live endpoints.
  */
 
-import { formatNoidFromMicronoid, isValidParano1dAddress } from './parano1d-bech32';
+import { formatNoidFromMicronoid, isValidParano1dAddress } from './parano1d-bech32.ts';
 
 const EXPLORER_BASE = (
   process.env.PARANO1D_EXPLORER_API?.trim() || 'https://noidexplorer.org'

@@ -9,9 +9,9 @@
  */
 
 import crypto from 'node:crypto';
-import { BRAND } from '@/config/brand';
-import { encodeParano1dAddress, formatNoidFromMicronoid } from './parano1d-bech32';
-import { callParano1dNodeRpc, fetchParano1dTransaction, isLocalNodeConfigured } from './parano1d-client';
+import { BRAND } from '../config/brand.ts';
+import { encodeParano1dAddress, formatNoidFromMicronoid } from './parano1d-bech32.ts';
+import { callParano1dNodeRpc, fetchParano1dTransaction, isLocalNodeConfigured } from './parano1d-client.ts';
 
 export interface PortableCommerceReceipt {
   schema: 'kassa1d-receipt-v1';

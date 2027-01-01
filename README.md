@@ -1,5 +1,7 @@
 # Kassa1d
 
+[![Kassa1d CI & Z3 Formal Verification](https://github.com/dimka90/kassa1d/actions/workflows/ci.yml/badge.svg)](https://github.com/dimka90/kassa1d/actions/workflows/ci.yml)
+
 **Commerce that proves itself.**
 
 Deposit assets from Bitcoin, Ethereum, Solana, Base, and 35 other chains into NOID on Parano1d. Launch online storefronts with Z3-verified Pruv ABI 3 escrow, dual-mode Counter QR Tills, offline O(1) forever receipts, and a live Parano1dX Base Sepolia post-quantum vault.

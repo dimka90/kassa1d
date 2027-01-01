@@ -31,7 +31,7 @@ export function ReceiptSpecimen({ currentHeight, noidUsdPrice }: ReceiptSpecimen
               </p>
             </div>
           </div>
-          <span className="kassa-seal">
+          <span className="kassa-seal shrink-0 whitespace-nowrap">
             <ShieldCheck className="h-3.5 w-3.5" />
             O(1) Verified
           </span>

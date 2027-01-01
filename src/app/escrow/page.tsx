@@ -87,8 +87,35 @@ export default function EscrowStudioPage() {
       }
     }
     setParamValues(defaults);
-    setResult(null);
     setError('');
+
+    let cancelled = false;
+    setCompiling(true);
+    fetch('/api/pruv', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        templateId: activeTemplate.id,
+        params: defaults,
+        saveInstance: false,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data.ok && data.result) {
+          setResult(data.result);
+        }
+      })
+      .catch(() => {
+        // User can retry manually via Compile button
+      })
+      .finally(() => {
+        if (!cancelled) setCompiling(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeTemplate, tipHeight]);
 
   async function runCompileAndVerify() {

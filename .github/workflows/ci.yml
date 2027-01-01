@@ -1,0 +1,49 @@
+name: Kassa1d CI & Z3 Formal Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Z3 Theorem Prover
+        run: sudo apt-get update && sudo apt-get install -y z3 && z3 --version
+
+      - name: Verify all 3 Pruv ABI 3 QF_BV formal proofs with Z3
+        run: |
+          for proof in contracts/pruv/proofs/*.smt2; do
+            echo "Verifying $proof..."
+            out=$(z3 "$proof" | tr '\n' ' ' | xargs)
+            echo "  Z3 verdict: $out"
+            if [ "$out" != "sat unsat" ]; then
+              echo "FAILED formal proof check for $proof (expected 'sat unsat', got '$out')"
+              exit 1
+            fi
+          done
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit & cryptographic verification tests
+        run: npm test
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Production Next.js build
+        run: npm run build

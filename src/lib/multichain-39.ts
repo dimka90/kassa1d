@@ -8,8 +8,8 @@
  * Security invariant: Fail-closed origin refund address validation across every chain family.
  */
 
-import { fetchNoidUsdPrice } from './parano1d-client';
-import { isValidParano1dAddress } from './parano1d-bech32';
+import { fetchNoidUsdPrice } from './parano1d-client.ts';
+import { isValidParano1dAddress } from './parano1d-bech32.ts';
 
 const ONECLICK_BASE_URL = (
   process.env.ONECLICK_API_URL?.trim() || 'https://1click.chaindefuser.com'
