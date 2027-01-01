@@ -63,6 +63,10 @@ export default function DepositPage() {
   const [checkingStatus, setCheckingStatus] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const chainParam = params.get('chain')?.trim().toLowerCase();
+    if (chainParam) setSelectedChain(chainParam);
+
     fetch('/api/multichain/tokens')
       .then((r) => r.json())
       .then((d) => {

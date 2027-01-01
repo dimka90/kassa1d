@@ -12,6 +12,13 @@ interface DuskHeroStageProps {
   pruvCount: number;
 }
 
+const QUICK_RAILS = [
+  { id: 'sol', label: 'Solana', sampleAmount: '25 USDC', usdValue: 25, eta: '~24s' },
+  { id: 'base', label: 'Base', sampleAmount: '50 USDC', usdValue: 50, eta: '~20s' },
+  { id: 'eth', label: 'Ethereum', sampleAmount: '100 USDC', usdValue: 100, eta: '~30s' },
+  { id: 'btc', label: 'Bitcoin', sampleAmount: '0.002 BTC', usdValue: 190, eta: '~60s' },
+] as const;
+
 export function DuskHeroStage({
   chainCount,
   tokenCount,
@@ -20,6 +27,11 @@ export function DuskHeroStage({
   pruvCount,
 }: DuskHeroStageProps) {
   const [paused, setPaused] = useState(false);
+  const [activeRailId, setActiveRailId] = useState<(typeof QUICK_RAILS)[number]['id']>('sol');
+
+  const activeRail = QUICK_RAILS.find((r) => r.id === activeRailId) || QUICK_RAILS[0];
+  const estNoid =
+    noidUsd > 0 ? Math.round((activeRail.usdValue * 0.995) / noidUsd).toLocaleString() : '141';
 
   const liveRows = [
     {
@@ -54,61 +66,162 @@ export function DuskHeroStage({
 
   return (
     <section className="dusk-hero" data-paused={paused ? 'true' : 'false'}>
-      <img
-        src="/images/kassa-dusk-horizon.jpg"
-        width={1344}
-        height={756}
-        alt=""
+      {/* Subtle Animated Fintech Settlement Rail Backdrop */}
+      <svg
+        className="dusk-rail-backdrop"
+        viewBox="0 0 1440 760"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
-        fetchPriority="high"
-        className="dusk-hero-photo"
-      />
-      <div className="dusk-hero-scrim" aria-hidden="true" />
+      >
+        {/* Architectural precision ledger grid */}
+        <g stroke="currentColor" strokeOpacity="0.06" strokeWidth="1">
+          <line x1="0" y1="140" x2="1440" y2="140" />
+          <line x1="0" y1="280" x2="1440" y2="280" />
+          <line x1="0" y1="420" x2="1440" y2="420" />
+          <line x1="0" y1="560" x2="1440" y2="560" />
+          <line x1="240" y1="0" x2="240" y2="760" />
+          <line x1="560" y1="0" x2="560" y2="760" />
+          <line x1="880" y1="0" x2="880" y2="760" />
+          <line x1="1200" y1="0" x2="1200" y2="760" />
+        </g>
+
+        {/* Precision payment rails curving into settlement node */}
+        <g stroke="var(--color-accent)" strokeOpacity="0.16" strokeWidth="1.25">
+          <path d="M-40 140 H460 C540 140 580 280 680 280 H1480" />
+          <path d="M-40 560 H500 C600 560 640 420 740 420 H1480" />
+        </g>
+        <g stroke="var(--color-accent-2)" strokeOpacity="0.14" strokeWidth="1.25">
+          <path d="M-40 420 H1480" />
+        </g>
+
+        {/* Animated settlement packets gliding along rails */}
+        <rect
+          x="-120"
+          y="139"
+          width="110"
+          height="2"
+          fill="var(--color-accent)"
+          className="dusk-rail-pulse dusk-rail-pulse--1"
+        />
+        <rect
+          x="-120"
+          y="419"
+          width="90"
+          height="2"
+          fill="var(--color-accent-2)"
+          className="dusk-rail-pulse dusk-rail-pulse--2"
+        />
+        <rect
+          x="-120"
+          y="279"
+          width="120"
+          height="2"
+          fill="var(--color-accent-hi)"
+          className="dusk-rail-pulse dusk-rail-pulse--3"
+        />
+
+        {/* Grid intersection nodes */}
+        <g fill="var(--color-accent)" fillOpacity="0.35">
+          <circle cx="560" cy="140" r="2.5" />
+          <circle cx="880" cy="280" r="2.5" />
+          <circle cx="1200" cy="420" r="2.5" />
+        </g>
+        <g fill="var(--color-accent-2)" fillOpacity="0.45">
+          <circle cx="560" cy="420" r="2.5" />
+          <circle cx="880" cy="560" r="2.5" />
+        </g>
+      </svg>
 
       <div className="kassa-container dusk-hero-inner">
         <div className="dusk-hero-copy min-w-0">
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <span className="dusk-pill-apricot">
+              <span className="dusk-dot dusk-dot--apricot" aria-hidden="true" />
+              {currentHeight > 0
+                ? `Parano1d Mainnet #${currentHeight.toLocaleString()}`
+                : 'Parano1d Mainnet Live'}
+            </span>
+            {noidUsd > 0 ? (
+              <span className="font-mono-fig text-xs text-[var(--color-muted)]">
+                1 NOID = ${noidUsd.toFixed(4)} USD
+              </span>
+            ) : null}
+          </div>
+
           <h1>Commerce that proves itself.</h1>
 
-          <p className="lead mt-5">
+          <p className="lead mt-5 text-[var(--color-ink-2)]">
             Deposit from {chainCount} chains into NOID with Z3 escrow and forever receipts.
           </p>
 
           <div className="dusk-hero-actions">
-            <Link href="/deposit" className="btn btn--primary">
+            <Link href={`/deposit?chain=${activeRail.id}`} className="btn btn--primary">
               Deposit into NOID
             </Link>
-            <Link href="/dashboard" className="btn btn--day-ghost">
+            <Link href="/dashboard" className="btn btn--secondary">
               Open a storefront
             </Link>
           </div>
-
-          <p className="dusk-hero-meta font-mono-fig">
-            {currentHeight > 0
-              ? `Parano1d Mainnet block #${currentHeight.toLocaleString()}`
-              : 'Synced with Parano1d Mainnet'}
-            {noidUsd > 0 ? ` · 1 NOID = $${noidUsd.toFixed(4)} USD` : ''}
-          </p>
         </div>
 
-        <aside className="dusk-glass min-w-0" aria-label="Live Parano1d settlement rails">
+        <aside className="dusk-glass min-w-0" aria-label="Interactive Parano1d settlement desk">
+          {/* Interactive Quick Chain Preview Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color-mix(in_oklab,var(--color-light)_9%,transparent)] pb-4">
             <div>
               <p className="text-base font-medium text-[var(--color-ink)]">
-                Parano1d settlement desk
+                Instant 39-chain settlement
               </p>
               <p className="text-xs text-[var(--color-muted)]">
-                {currentHeight > 0
-                  ? `Block #${currentHeight.toLocaleString()} live on NoidExplorer`
-                  : 'Live mainnet telemetry'}
+                Pick an origin chain to preview live NOID conversion
               </p>
             </div>
-            <span className="dusk-pill-apricot">
-              <span className="dusk-dot dusk-dot--apricot" aria-hidden="true" />
-              Live Mainnet
-            </span>
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Origin chain preview">
+              {QUICK_RAILS.map((rail) => {
+                const selected = rail.id === activeRail.id;
+                return (
+                  <button
+                    key={rail.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveRailId(rail.id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-hi)] border border-[color-mix(in_oklab,var(--color-accent)_45%,transparent)]'
+                        : 'bg-transparent text-[var(--color-muted)] border border-[var(--color-rule)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    {rail.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="mt-2">
+          {/* Live Conversion Readout */}
+          <div
+            key={activeRail.id}
+            className="dusk-subwell dusk-pane-fade mt-4 flex flex-wrap items-center justify-between gap-4"
+          >
+            <div>
+              <p className="text-xs text-[var(--color-muted)]">
+                {activeRail.label} via 1Click ({activeRail.eta})
+              </p>
+              <p className="font-mono-fig mt-1 text-lg text-[var(--color-ink)]">
+                {activeRail.sampleAmount}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-[var(--color-muted)]">Settled on Parano1d</p>
+              <p className="font-mono-fig mt-1 text-xl text-[var(--color-accent-hi)]">
+                ~{estNoid} NOID
+              </p>
+            </div>
+          </div>
+
+          {/* Staggered Live Protocol Verification Rows */}
+          <div className="mt-3">
             {liveRows.map((row, idx) => (
               <div
                 key={row.title}
@@ -154,7 +267,7 @@ export function DuskHeroStage({
         className="dusk-drift-toggle"
         aria-pressed={paused}
       >
-        {paused ? 'Play backdrop' : 'Pause backdrop'}
+        {paused ? 'Play rails' : 'Pause rails'}
       </button>
     </section>
   );
