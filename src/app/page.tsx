@@ -29,13 +29,13 @@ const MARQUEE_RAILS = [
 ];
 
 const FLOW_CHAINS = [
-  { name: 'Base', ticker: 'USDC', color: '#0052FF', textColor: '#FFFFFF', letter: 'B' },
-  { name: 'Solana', ticker: 'SOL / USDC', color: '#14F195', textColor: '#071A11', letter: 'S' },
-  { name: 'Ethereum', ticker: 'ETH / USDT', color: '#627EEA', textColor: '#FFFFFF', letter: 'E' },
-  { name: 'Bitcoin', ticker: 'BTC', color: '#F7931A', textColor: '#111111', letter: '₿' },
-  { name: 'Arbitrum', ticker: 'USDC', color: '#28A0F0', textColor: '#091522', letter: 'A' },
-  { name: 'Zcash', ticker: 'ZEC', color: '#F4B728', textColor: '#161105', letter: 'Z' },
-  { name: 'Stellar', ticker: 'XLM / USDC', color: '#E4E4E7', textColor: '#111111', letter: '★' },
+  { name: 'Base', ticker: 'USDC', bgVar: 'var(--color-chain-base)', fgVar: 'var(--color-light)', letter: 'B' },
+  { name: 'Solana', ticker: 'SOL / USDC', bgVar: 'var(--color-chain-sol)', fgVar: 'var(--color-accent-ink)', letter: 'S' },
+  { name: 'Ethereum', ticker: 'ETH / USDT', bgVar: 'var(--color-chain-eth)', fgVar: 'var(--color-light)', letter: 'E' },
+  { name: 'Bitcoin', ticker: 'BTC', bgVar: 'var(--color-chain-btc)', fgVar: 'var(--color-ink)', letter: 'B' },
+  { name: 'Arbitrum', ticker: 'USDC', bgVar: 'var(--color-chain-arb)', fgVar: 'var(--color-ink)', letter: 'A' },
+  { name: 'Zcash', ticker: 'ZEC', bgVar: 'var(--color-chain-zec)', fgVar: 'var(--color-ink)', letter: 'Z' },
+  { name: 'Stellar', ticker: 'XLM / USDC', bgVar: 'var(--color-chain-xlm)', fgVar: 'var(--color-light)', letter: 'X' },
 ];
 
 export default async function HomePage() {
@@ -54,7 +54,7 @@ export default async function HomePage() {
 
   return (
     <div className="pb-16">
-      {/* 1. Centered Hero with Mint Highlight Band + Realistic Device Mockup + Floating Toasts */}
+      {/* 1. Centered Daylight Hero with Mint Highlight Band + Dark Phone Stage + Floating White Toasts */}
       <DuskHeroStage
         chainCount={chainCount}
         tokenCount={tokenCount}
@@ -63,27 +63,29 @@ export default async function HomePage() {
         pruvCount={PRUV_TEMPLATES.length}
       />
 
-      {/* 2. Infinite Ecosystem & Chain Marquee Strip */}
+      {/* 2. Smooth Horizontal Ecosystem & Chain Marquee */}
       <section className="chain-marquee" aria-label="Supported chains and proof stack">
         <div className="chain-marquee-track">
           {[...MARQUEE_RAILS, ...MARQUEE_RAILS].map((label, idx) => (
             <span
               key={`${label}-${idx}`}
-              className="flex items-center gap-3 text-sm font-semibold tracking-tight text-[var(--color-muted)]"
+              className="flex items-center gap-3 text-sm font-semibold tracking-tight text-[var(--color-ink-2)]"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+              <span
+                className="h-2 w-2 rounded-full bg-[var(--color-accent-deep)]"
+                aria-hidden="true"
+              />
               {label}
             </span>
           ))}
         </div>
       </section>
 
-      {/* 3. Visual 39-Chain-to-NOID Architecture Flow Card (Minisend Screenshot #5 pattern) */}
+      {/* 3. Visual 39-Chain-to-NOID Architecture Flow Card */}
       <section className="kassa-container py-20" aria-labelledby="flow-heading">
         <div className="flow-showcase">
           <div className="flow-grid">
             <div className="space-y-5">
-              <span className="dusk-pill-signal">One address</span>
               <h2 id="flow-heading">39 chains in, one NOID balance out</h2>
               <p className="text-[var(--color-ink-2)]">
                 Buyers pay from Bitcoin, Ethereum, Solana, Base, Arbitrum, Zcash, TRON, TON, or
@@ -91,7 +93,7 @@ export default async function HomePage() {
                 deposit straight to your Parano1d address.
               </p>
               <div className="pt-2">
-                <Link href="/deposit" className="btn btn--primary">
+                <Link href="/deposit" className="btn btn--secondary">
                   See all {chainCount} chains
                 </Link>
               </div>
@@ -104,7 +106,7 @@ export default async function HomePage() {
                   <div className="flex items-center gap-3">
                     <span
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ background: c.color, color: c.textColor }}
+                      style={{ background: c.bgVar, color: c.fgVar }}
                       aria-hidden="true"
                     >
                       {c.letter}
@@ -124,33 +126,35 @@ export default async function HomePage() {
               <div className="flow-hub-node">
                 <KassaLogo size={42} />
               </div>
-              <span className="font-mono text-[11px] text-[var(--color-accent)]">1Click</span>
+              <span className="font-mono text-xs font-semibold text-[var(--color-accent-deep)]">
+                1Click
+              </span>
             </div>
 
             <div className="space-y-2.5">
               <p className="text-xs font-medium text-[var(--color-muted)]">Settle &amp; prove</p>
               <Link href="/deposit" className="flow-rail-pill no-underline">
                 <span>Parano1d Mainnet</span>
-                <span className="font-mono text-xs text-[var(--color-accent)]">o1… NOID</span>
+                <span className="font-mono text-xs text-[var(--color-accent-deep)]">o1… NOID</span>
               </Link>
               <Link href="/escrow" className="flow-rail-pill no-underline">
                 <span>Z3 Pruv Escrow</span>
-                <span className="font-mono text-xs text-[var(--color-accent)]">ABI 3</span>
+                <span className="font-mono text-xs text-[var(--color-accent-deep)]">ABI 3</span>
               </Link>
               <Link href="/verify" className="flow-rail-pill no-underline">
                 <span>Forever Receipt</span>
-                <span className="font-mono text-xs text-[var(--color-accent)]">699B O(1)</span>
+                <span className="font-mono text-xs text-[var(--color-accent-deep)]">699B O(1)</span>
               </Link>
               <Link href="/vault" className="flow-rail-pill no-underline">
                 <span>Parano1dX Vault</span>
-                <span className="font-mono text-xs text-[var(--color-accent)]">Base FRI</span>
+                <span className="font-mono text-xs text-[var(--color-accent-deep)]">Base FRI</span>
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. 2-Column Editorial Human Joy + Mint Unified Balance Stage (Minisend Screenshot #6 pattern) */}
+      {/* 4. 2-Column Editorial Human Joy + Mint Unified Balance Stage */}
       <section className="kassa-container py-8" aria-labelledby="human-heading">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div className="space-y-4">
@@ -163,11 +167,11 @@ export default async function HomePage() {
               />
               <div className="human-photo-chips">
                 <span className="human-photo-chip">
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent-deep)]" />
                   Z3-verified escrow protects every order
                 </span>
                 <span className="human-photo-chip">
-                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent-deep)]" />
                   Receipts verify offline forever
                 </span>
               </div>
@@ -184,9 +188,9 @@ export default async function HomePage() {
 
           <div className="space-y-4">
             <div className="mint-stage-card">
-              <div className="w-full max-w-[360px] rounded-t-[26px] border border-b-0 border-white/10 bg-[#0B0B0F] p-6 text-left text-[var(--color-ink)] shadow-2xl">
-                <p className="text-xs text-[var(--color-muted)]">Merchant treasury balance</p>
-                <p className="font-mono-fig mt-1.5 text-4xl font-bold tracking-tight">
+              <div className="mint-stage-wallet">
+                <p className="text-xs text-[var(--color-device-muted)]">Merchant treasury balance</p>
+                <p className="font-mono-fig mt-1.5 text-4xl font-bold tracking-tight text-[var(--color-device-ink)]">
                   2,480 <span className="text-base text-[var(--color-accent)]">NOID</span>
                 </p>
                 <p className="font-mono-fig mt-1 text-xs text-[var(--color-accent)]">
@@ -195,27 +199,42 @@ export default async function HomePage() {
                     : 'Synced live on Parano1d Mainnet'}
                 </p>
 
-                <div className="mt-6 space-y-3 border-t border-[var(--color-rule)] pt-4 text-sm">
+                <div className="mt-6 space-y-3 border-t border-[var(--color-device-rule)] pt-4 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2.5 text-[var(--color-ink-2)]">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#0052FF]" aria-hidden="true" />
+                    <span className="flex items-center gap-2.5 text-[var(--color-device-muted)]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full bg-[var(--color-chain-base)]"
+                        aria-hidden="true"
+                      />
                       Base USDC
                     </span>
-                    <span className="font-mono-fig font-medium">1,200 NOID</span>
+                    <span className="font-mono-fig font-medium text-[var(--color-device-ink)]">
+                      1,200 NOID
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2.5 text-[var(--color-ink-2)]">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#14F195]" aria-hidden="true" />
+                    <span className="flex items-center gap-2.5 text-[var(--color-device-muted)]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full bg-[var(--color-chain-sol)]"
+                        aria-hidden="true"
+                      />
                       Solana
                     </span>
-                    <span className="font-mono-fig font-medium">780 NOID</span>
+                    <span className="font-mono-fig font-medium text-[var(--color-device-ink)]">
+                      780 NOID
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2.5 text-[var(--color-ink-2)]">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#F7931A]" aria-hidden="true" />
+                    <span className="flex items-center gap-2.5 text-[var(--color-device-muted)]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full bg-[var(--color-chain-btc)]"
+                        aria-hidden="true"
+                      />
                       Direct Paramo1d QR
                     </span>
-                    <span className="font-mono-fig font-medium">500 NOID</span>
+                    <span className="font-mono-fig font-medium text-[var(--color-device-ink)]">
+                      500 NOID
+                    </span>
                   </div>
                 </div>
               </div>
@@ -231,24 +250,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 5. Holographic 3D Kassa1d Forever Proof Showcase (Polkadot Screenshot #3 energy) */}
+      {/* 5. Daylight 3D Holographic Kassa1d Forever Proof Showcase */}
       <section className="kassa-container py-20" aria-labelledby="holo-heading">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
-          <div className="overflow-hidden rounded-[28px] border border-[var(--color-rule)] bg-[#09090B]">
+          <div className="holo-stage-frame">
             <img
-              src="/images/kassa-holo-card.jpg"
+              src="/images/kassa-holo-card-light.jpg"
               width={1152}
               height={864}
-              alt="Metallic holographic post-quantum verification card with embossed shield emblem"
+              alt="Brushed metallic holographic verification card floating on a bright white studio background"
               className="w-full object-cover"
             />
           </div>
 
           <div className="space-y-6">
-            <span className="dusk-pill-signal">
-              <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-              Post-Quantum &amp; Formally Verified
-            </span>
             <h2 id="holo-heading">Proof that stays yours forever</h2>
             <p className="lead text-[var(--color-ink-2)]">
               Parano1d prunes old block bodies to stay light. Kassa1d packs 699-byte NOIDOBJ3
@@ -256,10 +271,11 @@ export default async function HomePage() {
               in under a second.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link href="/verify" className="btn btn--primary">
+              <Link href="/verify" className="btn btn--secondary">
+                <ShieldCheck aria-hidden="true" className="h-4 w-4 text-[var(--color-accent-deep)]" />
                 Verify a receipt
               </Link>
-              <Link href="/escrow" className="btn btn--secondary">
+              <Link href="/escrow" className="btn btn--quiet">
                 Inspect Z3 Pruv Studio
               </Link>
               <Link href="/vault" className="btn btn--quiet">
@@ -270,7 +286,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 6. Bold Electric Mint Textured Proof Bento Grid (Minisend Screenshot #7 pattern) */}
+      {/* 6. Bold Electric Mint Textured Proof Bento Grid */}
       <section className="kassa-container py-8" aria-labelledby="proof-grid-heading">
         <h2 id="proof-grid-heading" className="mb-8 text-center">
           Where the stack stands today
@@ -278,14 +294,12 @@ export default async function HomePage() {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
-              Cross-Chain Onboarding
-            </span>
+            <span className="text-xs font-semibold">Cross-chain onboarding</span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {chainCount} chains
               </p>
-              <p className="mt-2 text-sm font-medium opacity-85">
+              <p className="mt-2 text-sm font-medium">
                 {tokenCount} live assets via Ed25519-signed 1Click Mainnet routing with fail-closed
                 refunds.
               </p>
@@ -293,28 +307,24 @@ export default async function HomePage() {
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
-              Live Parano1d Mainnet Sync
-            </span>
+            <span className="text-xs font-semibold">Live Parano1d Mainnet sync</span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {currentHeight > 0 ? `#${currentHeight.toLocaleString()}` : 'Live'}
               </p>
-              <p className="mt-2 text-sm font-medium opacity-85">
+              <p className="mt-2 text-sm font-medium">
                 Real-time NoidExplorer state sync preserving lossless 64-bit creation_id UTXOs.
               </p>
             </div>
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
-              Formal Verification
-            </span>
+            <span className="text-xs font-semibold">Formal verification</span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {PRUV_TEMPLATES.length} Z3 proofs
               </p>
-              <p className="mt-2 text-sm font-medium opacity-85">
+              <p className="mt-2 text-sm font-medium">
                 Delivery escrow, capped prepaid passes, and milestone payouts verified sat and unsat
                 inside 16 ABI 3 ops.
               </p>
@@ -322,14 +332,12 @@ export default async function HomePage() {
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
-              Offline O(1) Verification
-            </span>
+            <span className="text-xs font-semibold">Offline O(1) verification</span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 699 bytes
               </p>
-              <p className="mt-2 text-sm font-medium opacity-85">
+              <p className="mt-2 text-sm font-medium">
                 Canonical NOIDOBJ3 openings and 17,713-byte Base Sepolia FRI VVerifier integration.
               </p>
             </div>
@@ -337,7 +345,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 7. Live Storefronts & Real Counter Photography + Printable Receipt Preview */}
+      {/* 7. Live Storefronts & Counter Checkout + Printable Receipt Preview */}
       <section className="kassa-container pt-20" aria-labelledby="stores-heading">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -347,7 +355,7 @@ export default async function HomePage() {
               quotes, or launch your own in Merchant Studio.
             </p>
           </div>
-          <Link href="/dashboard" className="btn btn--primary shrink-0">
+          <Link href="/dashboard" className="btn btn--secondary shrink-0">
             Launch your store
           </Link>
         </div>
@@ -376,7 +384,7 @@ export default async function HomePage() {
                   {shop.products.slice(0, 3).map((prod) => (
                     <li key={prod.id} className="flex items-baseline justify-between gap-4 py-3">
                       <span className="text-[var(--color-ink-2)]">{prod.name}</span>
-                      <span className="font-mono-fig shrink-0 font-semibold text-[var(--color-accent)]">
+                      <span className="font-mono-fig shrink-0 font-semibold text-[var(--color-accent-deep)]">
                         {formatCleanNumber(prod.price)} {prod.asset}
                       </span>
                     </li>
@@ -385,11 +393,11 @@ export default async function HomePage() {
               </div>
 
               <div className="flex flex-wrap gap-3 border-t border-[var(--color-rule)] pt-5">
-                <Link href={`/store/${shop.slug}`} className="btn btn--primary">
+                <Link href={`/store/${shop.slug}`} className="btn btn--secondary">
                   <Store aria-hidden="true" className="h-4 w-4" />
                   Open Storefront
                 </Link>
-                <Link href={`/till/${shop.slug}`} className="btn btn--secondary">
+                <Link href={`/till/${shop.slug}`} className="btn btn--quiet">
                   <QrCode aria-hidden="true" className="h-4 w-4" />
                   Counter QR Till
                 </Link>
@@ -409,7 +417,7 @@ export default async function HomePage() {
             />
             <div className="human-photo-chips">
               <span className="human-photo-chip">
-                <QrCode aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <QrCode aria-hidden="true" className="h-3.5 w-3.5 text-[var(--color-accent-deep)]" />
                 Raw Paramo1d Android QR + 39-chain Web QR
               </span>
             </div>
