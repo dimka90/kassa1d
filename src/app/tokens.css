@@ -1,0 +1,35 @@
+/*
+ * Kassa1d Swiss Archival Paper Design Tokens
+ * Anchored directly to the published Kassa1d editorial identity:
+ * warm archival paper (#F4F1EA), deep ink (#0E1310), and forest emerald proof seal (#0E8750).
+ */
+
+:root {
+  color-scheme: light;
+
+  --color-paper: #f4f1ea;
+  --color-paper-2: #eae6dc;
+  --color-paper-hi: #f8f6f0;
+  --color-cotton: #ffffff;
+  --color-ink: #0e1310;
+  --color-ink-2: #3a453f;
+  --color-muted: #5c6a62;
+  --color-rule: #d8d3c6;
+  --color-rule-2: #bfb9aa;
+  --color-accent: #0e8750;
+  --color-accent-soft: #e6f4ec;
+  --color-accent-border: #9fd3b8;
+  --color-warn: #a66208;
+  --color-warn-soft: #fdf4e3;
+  --color-error: #b82d2d;
+  --color-error-soft: #fbeaea;
+
+  --font-editorial: var(--font-newsreader, Georgia), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-card: 6px;
+  --radius-input: 6px;
+  --radius-pill: 4px;
+}

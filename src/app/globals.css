@@ -1,0 +1,239 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --font-serif: var(--font-editorial);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-outlier);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.fig {
+  font-variant-numeric: tabular-nums;
+}
+
+.kassa-container {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+@media (min-width: 768px) {
+  .kassa-container {
+    padding-inline: 32px;
+  }
+}
+
+.kassa-card {
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.kassa-paper-card {
+  background: var(--color-paper-hi);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.kassa-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  transition: border-color 140ms ease;
+}
+
+.kassa-input:hover {
+  border-color: var(--color-ink-2);
+}
+
+.kassa-input:focus {
+  border-color: var(--color-accent);
+}
+
+.kassa-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-cotton);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.kassa-btn-primary:hover {
+  opacity: 0.88;
+}
+
+.kassa-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kassa-btn-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-cotton);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.kassa-btn-accent:hover {
+  opacity: 0.9;
+}
+
+.kassa-btn-accent:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kassa-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule-2);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.kassa-btn-secondary:hover {
+  background: var(--color-paper-2);
+}
+
+.kassa-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kassa-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent);
+  font-family: var(--font-outlier);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.kassa-tab-bar {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+}
+
+.kassa-tab {
+  padding: 8px 14px;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.kassa-tab[data-active="true"] {
+  background: var(--color-cotton);
+  color: var(--color-ink);
+  box-shadow: 0 1px 2px rgba(14, 19, 16, 0.08);
+}
+
+/* Backwards-compatible utility hooks used by shared CommerceKit UI primitives */
+.coral-stock {
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+.coral-btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-cotton);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.coral-btn-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule-2);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
