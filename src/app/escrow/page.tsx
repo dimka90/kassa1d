@@ -27,7 +27,7 @@ interface TemplateMeta {
 interface CompileResult {
   templateId: string;
   contractName: string;
-  verificationMode: 'live-pruv-z3' | 'verified-artifact';
+  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
   checkSummary: string;
   verifySummary: string;
   z3Result: string;
@@ -283,7 +283,13 @@ export default function EscrowStudioPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-4">
                   <span className="kassa-seal">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Z3 {result.z3Result} ({result.verificationMode === 'live-pruv-z3' ? 'Live Solver' : 'Verified Artifact'})
+                    Z3 {result.z3Result} (
+                    {result.verificationMode === 'live-pruv-z3'
+                      ? 'Live Pruv + Z3'
+                      : result.verificationMode === 'live-z3-solver'
+                        ? 'Live Z3 Solver'
+                        : 'Verified Artifact'}
+                    )
                   </span>
                   <div className="flex gap-2">
                     <button

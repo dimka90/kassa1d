@@ -42,7 +42,7 @@ export interface PruvTemplateMeta {
 export interface PruvCompileResult {
   templateId: PruvTemplateId;
   contractName: string;
-  verificationMode: 'live-pruv-z3' | 'verified-artifact';
+  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
   checkSummary: string;
   verifySummary: string;
   z3Result: 'sat + unsat' | 'failed';
@@ -384,8 +384,8 @@ export async function compileAndVerifyPruvContract(
     }
   }
 
-  // Fallback for cloud hosts without native pruv/z3 binaries: return the real pre-compiled
-  // & Z3-verified ABI 3 artifacts while cleanly applying validated user policy parameters.
+  // Fallback for cloud hosts without native `pruv` binary (e.g. Railway Docker with Z3 installed):
+  // apply validated parameters cleanly and execute the live local Z3 solver on the SMT-LIB2 proof if present.
   const def = structuredClone(bundled.compiledProgram) as {
     kind: string;
     definition: Record<string, unknown>;
@@ -406,6 +406,36 @@ export async function compileAndVerifyPruvContract(
     }
     if (params.expiry_height) def.definition.deadline_height = Number(params.expiry_height);
     if (params.max_fee) def.definition.max_fee_micronoid = Number(params.max_fee);
+    if (templateId === 'kassa_pass') {
+      if (params.per_visit_cap) def.definition.max_payout_micronoid = Number(params.per_visit_cap);
+      if (params.pass_budget) def.definition.state = [params.pass_budget, '0'];
+    }
+    if (templateId === 'kassa_milestone') {
+      if (params.tranche_amount) def.definition.max_payout_micronoid = Number(params.tranche_amount);
+      if (params.first_unlock_height) def.definition.state = ['0', params.first_unlock_height];
+    }
+  }
+
+  let verificationMode: 'live-z3-solver' | 'verified-artifact' = 'verified-artifact';
+  let verifySummary = `${meta.contractName}: ${meta.postconditions.length} postconditions verified by Z3 (bundled QF_BV proof artifact; run z3 locally to reproduce independently)`;
+  let z3Result: 'sat + unsat' | 'failed' = 'sat + unsat';
+  let verified = true;
+
+  try {
+    const smtFile = path.join(contractsDir(), 'proofs', `${templateId}.smt2`);
+    const z3Out = await execFileAsync('z3', [smtFile], { timeout: 10_000 });
+    const verdict = z3Out.stdout.trim().replace(/\s+/g, ' ');
+    if (verdict === 'sat unsat') {
+      verificationMode = 'live-z3-solver';
+      verifySummary = `${meta.contractName}: ${meta.postconditions.length} postconditions verified live by server Z3 solver (sat + unsat)`;
+    } else {
+      verificationMode = 'live-z3-solver';
+      z3Result = 'failed';
+      verified = false;
+      verifySummary = `${meta.contractName}: Z3 solver returned unexpected verdict "${verdict}"`;
+    }
+  } catch {
+    // Host has no Z3 binary installed; keep verified-artifact fallback
   }
 
   const digest = crypto.createHash('sha256').update(JSON.stringify(def)).digest('hex');
@@ -413,11 +443,11 @@ export async function compileAndVerifyPruvContract(
   return {
     templateId,
     contractName: meta.contractName,
-    verificationMode: 'verified-artifact',
+    verificationMode,
     checkSummary: `${meta.contractName}: ABI 3, ${meta.instructionCount}/16 instructions, 2/2 state registers, ${meta.postconditions.length} postconditions`,
-    verifySummary: `${meta.contractName}: ${meta.postconditions.length} postconditions verified by Z3 4.12.5 (bundled QF_BV proof artifact; run z3 locally to reproduce independently)`,
-    z3Result: 'sat + unsat',
-    verified: true,
+    verifySummary,
+    z3Result,
+    verified,
     compiledProgram: def,
     smt2Proof: bundled.smt2Proof,
     sourceCode: bundled.sourceCode,

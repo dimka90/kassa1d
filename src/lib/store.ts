@@ -51,7 +51,7 @@ export interface TrackedPruvInstance {
   merchantAddress: string;
   expiryHeight: number;
   artifactDigest: string;
-  verificationMode: 'live-pruv-z3' | 'verified-artifact';
+  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
   createdAt: string;
 }
 

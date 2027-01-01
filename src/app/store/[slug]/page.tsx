@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { CheckCircle2, Copy, QrCode, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Copy, Download, QrCode, ShieldCheck, X } from 'lucide-react';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import { formatCleanNumber } from '@/lib/parano1d-bech32';
 
@@ -26,6 +26,32 @@ interface Shop {
   products: Product[];
 }
 
+interface ChainSummary {
+  id: string;
+  label: string;
+  tokenCount: number;
+}
+
+interface OneClickToken {
+  assetId: string;
+  blockchain: string;
+  symbol: string;
+  price: number;
+}
+
+interface InlineQuote {
+  mode: string;
+  originChainLabel: string;
+  originSymbol: string;
+  amountInFormatted: string;
+  estimatedUsd: number;
+  estimatedNoidOut: number;
+  noidUsdRate: number;
+  depositAddress?: string;
+  timeEstimateSeconds: number;
+  note?: string;
+}
+
 export default function StorefrontPage() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug || 'kola-studio');
@@ -34,6 +60,16 @@ export default function StorefrontPage() {
   const [noidUsd, setNoidUsd] = useState(0);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+
+  // Live 39-chain registry for inline checkout
+  const [chains, setChains] = useState<ChainSummary[]>([]);
+  const [tokens, setTokens] = useState<OneClickToken[]>([]);
+  const [selectedChain, setSelectedChain] = useState('base');
+  const [selectedAssetId, setSelectedAssetId] = useState('');
+  const [refundAddr, setRefundAddr] = useState('');
+  const [inlineQuoting, setInlineQuoting] = useState(false);
+  const [inlineQuoteErr, setInlineQuoteErr] = useState('');
+  const [inlineQuote, setInlineQuote] = useState<InlineQuote | null>(null);
 
   // Checkout Modal State
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -50,8 +86,11 @@ export default function StorefrontPage() {
       fetch('/api/parano1d/network')
         .then((r) => r.json())
         .catch(() => null),
+      fetch('/api/multichain/tokens')
+        .then((r) => r.json())
+        .catch(() => null),
     ])
-      .then(([shopData, netData]) => {
+      .then(([shopData, netData, mcData]) => {
         if (!shopData.ok || !shopData.shop) {
           setNotFound(true);
         } else {
@@ -60,9 +99,68 @@ export default function StorefrontPage() {
         if (netData?.ok && netData.price?.usdPerNoid) {
           setNoidUsd(Number(netData.price.usdPerNoid));
         }
+        if (mcData?.ok) {
+          setChains(mcData.chains || []);
+          setTokens(mcData.tokens || []);
+        }
       })
       .finally(() => setLoading(false));
   }, [slug]);
+
+  const chainTokens = useMemo(
+    () => tokens.filter((t) => t.blockchain === selectedChain),
+    [tokens, selectedChain]
+  );
+
+  useEffect(() => {
+    if (chainTokens.length === 0) return;
+    const preferred =
+      chainTokens.find((t) => t.symbol === 'USDC') ||
+      chainTokens.find((t) => t.symbol === 'USDT') ||
+      chainTokens[0];
+    setSelectedAssetId(preferred.assetId);
+    setInlineQuote(null);
+  }, [chainTokens]);
+
+  const activeToken = useMemo(
+    () => tokens.find((t) => t.assetId === selectedAssetId) || null,
+    [tokens, selectedAssetId]
+  );
+
+  const estimatedOriginAmount = useMemo(() => {
+    if (!selectedProduct || noidUsd <= 0) return 10;
+    const targetUsd = selectedProduct.price * noidUsd * 1.01; // 1% solver/slippage buffer
+    if (activeToken && activeToken.price > 0) {
+      return Number((targetUsd / activeToken.price).toFixed(activeToken.price > 50 ? 6 : 2));
+    }
+    return Number(targetUsd.toFixed(2));
+  }, [selectedProduct, noidUsd, activeToken]);
+
+  async function requestInlineMultichainQuote(dry: boolean) {
+    if (!shop || !selectedProduct || !selectedAssetId) return;
+    setInlineQuoting(true);
+    setInlineQuoteErr('');
+    try {
+      const res = await fetch('/api/multichain/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originAssetId: selectedAssetId,
+          amountIn: estimatedOriginAmount,
+          destinationParano1dAddress: shop.payoutAddress,
+          originRefundAddress: refundAddr.trim() || undefined,
+          dry,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not compute 39-chain quote.');
+      setInlineQuote(data.quote);
+    } catch (err) {
+      setInlineQuoteErr(err instanceof Error ? err.message : 'Quote failed.');
+    } finally {
+      setInlineQuoting(false);
+    }
+  }
 
   async function submitDirectTx() {
     if (!shop || !selectedProduct || !txHash.trim()) return;
@@ -89,6 +187,16 @@ export default function StorefrontPage() {
     } finally {
       setVerifyingOrder(false);
     }
+  }
+
+  function downloadReceiptJson(receiptObj: Record<string, unknown>) {
+    const blob = new Blob([JSON.stringify(receiptObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kassa1d-receipt-${String(receiptObj.orderId || 'verified')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function copyAddr(addr: string) {
@@ -197,6 +305,8 @@ export default function StorefrontPage() {
                     setTxHash('');
                     setOrderErr('');
                     setVerifiedReceipt(null);
+                    setInlineQuote(null);
+                    setInlineQuoteErr('');
                   }}
                   className="kassa-btn-primary mt-4 w-full"
                 >
@@ -248,7 +358,7 @@ export default function StorefrontPage() {
                 onClick={() => setPayTab('multichain')}
                 className="kassa-tab flex-1"
               >
-                Pay from 39 Chains
+                Pay from {chains.length || 39} Chains
               </button>
             </div>
 
@@ -302,10 +412,20 @@ export default function StorefrontPage() {
 
                 {verifiedReceipt ? (
                   <div className="rounded border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] p-4">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-accent)]">
-                      <CheckCircle2 className="h-4 w-4" />
-                      Payment verified &amp; portable receipt sealed
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-accent)]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Payment verified &amp; receipt sealed
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => downloadReceiptJson(verifiedReceipt)}
+                        className="kassa-btn-secondary !min-h-7 !px-2.5 !text-[11px]"
+                      >
+                        <Download className="h-3 w-3" />
+                        Download JSON
+                      </button>
+                    </div>
                     <pre className="mt-2 max-h-44 overflow-auto rounded bg-[var(--color-ink)] p-3 font-mono text-[11px] text-[var(--color-paper)]">
                       {JSON.stringify(verifiedReceipt, null, 2)}
                     </pre>
@@ -314,17 +434,110 @@ export default function StorefrontPage() {
               </div>
             ) : (
               <div className="mt-5 space-y-4">
-                <p className="text-sm leading-relaxed text-[var(--color-ink-2)]">
-                  Pay this merchant from Bitcoin, Ethereum, Solana, Base, Arbitrum, Zcash, TRON,
-                  TON, Stellar, or 30 other chains. 1Click routes your deposit into NOID settled to{' '}
-                  <span className="font-mono text-xs">{shop.name}</span>.
-                </p>
-                <div className="rounded border border-[var(--color-rule)] bg-[var(--color-paper-hi)] p-3 font-mono text-xs text-[var(--color-ink)] break-all">
-                  Destination: {shop.payoutAddress}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+                      Origin chain ({chains.length || 39} live)
+                    </label>
+                    <select
+                      value={selectedChain}
+                      onChange={(e) => setSelectedChain(e.target.value)}
+                      className="kassa-input mt-1 text-xs"
+                    >
+                      {chains.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label} ({c.tokenCount})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+                      Asset
+                    </label>
+                    <select
+                      value={selectedAssetId}
+                      onChange={(e) => setSelectedAssetId(e.target.value)}
+                      className="kassa-input mt-1 text-xs"
+                    >
+                      {chainTokens.map((t) => (
+                        <option key={t.assetId} value={t.assetId}>
+                          {t.symbol}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <Link href="/deposit" className="kassa-btn-primary w-full no-underline">
-                  Continue in 39-Chain Deposit Desk
-                </Link>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+                    Origin-chain refund address (for live deposit)
+                  </label>
+                  <input
+                    type="text"
+                    value={refundAddr}
+                    onChange={(e) => setRefundAddr(e.target.value)}
+                    placeholder="Your refund wallet on the origin chain"
+                    className="kassa-input mt-1 font-mono text-xs"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => requestInlineMultichainQuote(true)}
+                    disabled={inlineQuoting || !selectedAssetId}
+                    className="kassa-btn-primary !min-h-10 flex-1 !text-xs"
+                  >
+                    {inlineQuoting
+                      ? 'Quoting...'
+                      : `Quote ~${formatCleanNumber(estimatedOriginAmount, 6)} ${activeToken?.symbol || ''}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => requestInlineMultichainQuote(false)}
+                    disabled={inlineQuoting || !selectedAssetId || !refundAddr.trim()}
+                    className="kassa-btn-accent !min-h-10 flex-1 !text-xs"
+                  >
+                    Get Deposit Address
+                  </button>
+                </div>
+
+                {inlineQuoteErr ? (
+                  <p className="rounded border border-[var(--color-error)] bg-[var(--color-error-soft)] p-3 text-xs text-[var(--color-error)]">
+                    {inlineQuoteErr}
+                  </p>
+                ) : null}
+
+                {inlineQuote ? (
+                  <div className="rounded border border-[var(--color-ink)] bg-[var(--color-paper-hi)] p-4 text-xs space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--color-accent)]">
+                        {inlineQuote.originChainLabel} to Parano1d NOID
+                      </span>
+                      <span className="font-mono text-[var(--color-muted)]">
+                        ~{inlineQuote.timeEstimateSeconds}s
+                      </span>
+                    </div>
+                    <p className="fig font-mono text-sm font-bold text-[var(--color-ink)]">
+                      Send {inlineQuote.amountInFormatted} {inlineQuote.originSymbol} (~$
+                      {inlineQuote.estimatedUsd.toFixed(2)}) &rarr;{' '}
+                      {formatCleanNumber(inlineQuote.estimatedNoidOut, 2)} NOID
+                    </p>
+                    {inlineQuote.depositAddress ? (
+                      <div className="flex flex-col items-center gap-2 pt-2">
+                        <QrCodeBox
+                          value={inlineQuote.depositAddress}
+                          size={140}
+                          label={`${inlineQuote.originChainLabel} Deposit QR`}
+                          sublabel={inlineQuote.depositAddress}
+                        />
+                      </div>
+                    ) : inlineQuote.note ? (
+                      <p className="text-[var(--color-muted)]">{inlineQuote.note}</p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
