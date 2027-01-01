@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       originAssetId?: string;
-      amountIn?: number;
+      amountIn?: number | string;
       destinationParano1dAddress?: string;
       originRefundAddress?: string;
       dry?: boolean;
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     const quote = await createCrossChainToNoidQuote({
       originAssetId: String(body.originAssetId || '').trim(),
-      amountIn: Number(body.amountIn),
+      amountIn: typeof body.amountIn === 'string' ? body.amountIn.trim() : Number(body.amountIn),
       destinationParano1dAddress: String(body.destinationParano1dAddress || '').trim(),
       originRefundAddress: body.originRefundAddress ? String(body.originRefundAddress) : undefined,
       dry: Boolean(body.dry),

@@ -42,10 +42,10 @@ export interface PruvTemplateMeta {
 export interface PruvCompileResult {
   templateId: PruvTemplateId;
   contractName: string;
-  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
+  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact' | 'custom-params-require-pruv';
   checkSummary: string;
   verifySummary: string;
-  z3Result: 'sat + unsat' | 'failed';
+  z3Result: 'sat + unsat' | 'unverified-custom-params' | 'failed';
   verified: boolean;
   compiledProgram: Record<string, unknown>;
   smt2Proof: string;
@@ -304,6 +304,28 @@ function validateAndNormalizeParams(
       out[spec.key] = raw;
     }
   }
+
+  // Enforce domain-specific safety bounds losslessly with BigInt
+  if (meta.id === 'kassa_escrow') {
+    if (BigInt(out.expiry_height) <= BigInt(out.min_confirm_height)) {
+      throw new Error('Auto-refund expiry_height must be strictly greater than min_confirm_height.');
+    }
+  } else if (meta.id === 'kassa_pass') {
+    if (BigInt(out.max_visits) <= 0n) {
+      throw new Error('max_visits must be greater than zero.');
+    }
+    if (BigInt(out.per_visit_cap) <= 0n || BigInt(out.per_visit_cap) > BigInt(out.pass_budget)) {
+      throw new Error('per_visit_cap must be positive and cannot exceed pass_budget.');
+    }
+  } else if (meta.id === 'kassa_milestone') {
+    if (BigInt(out.expiry_height) <= BigInt(out.first_unlock_height)) {
+      throw new Error('expiry_height must be strictly greater than first_unlock_height.');
+    }
+    if (BigInt(out.tranche_amount) <= 0n) {
+      throw new Error('tranche_amount must be greater than zero.');
+    }
+  }
+
   return out;
 }
 
@@ -384,40 +406,39 @@ export async function compileAndVerifyPruvContract(
     }
   }
 
-  // Fallback for cloud hosts without native `pruv` binary (e.g. Railway Docker with Z3 installed):
-  // apply validated parameters cleanly and execute the live local Z3 solver on the SMT-LIB2 proof if present.
-  const def = structuredClone(bundled.compiledProgram) as {
-    kind: string;
-    definition: Record<string, unknown>;
-  };
-  if (def.definition) {
-    if (params.buyer_key && templateId !== 'kassa_pass') {
-      def.definition.claim_authority = params.buyer_key;
-      def.definition.recovery_authority = params.buyer_key;
-      def.definition.recovery_recipient = params.buyer_key;
-    }
-    if (params.merchant_key) {
-      def.definition.claim_recipient = params.merchant_key;
-      if (templateId === 'kassa_pass') {
-        def.definition.claim_authority = params.merchant_key;
-        def.definition.recovery_authority = params.buyer_key;
-        def.definition.recovery_recipient = params.buyer_key;
-      }
-    }
-    if (params.expiry_height) def.definition.deadline_height = Number(params.expiry_height);
-    if (params.max_fee) def.definition.max_fee_micronoid = Number(params.max_fee);
-    if (templateId === 'kassa_pass') {
-      if (params.per_visit_cap) def.definition.max_payout_micronoid = Number(params.per_visit_cap);
-      if (params.pass_budget) def.definition.state = [params.pass_budget, '0'];
-    }
-    if (templateId === 'kassa_milestone') {
-      if (params.tranche_amount) def.definition.max_payout_micronoid = Number(params.tranche_amount);
-      if (params.first_unlock_height) def.definition.state = ['0', params.first_unlock_height];
-    }
+  // Fallback when native `pruv` binary is absent (e.g. stateless cloud host):
+  // Fail closed on formal proof claims if user supplied custom parameters that differ from
+  // the bundled verified defaults, because static `.smt2` only proves the bundled constants.
+  const matchesBundledDefaults = meta.params.every(
+    (spec) => params[spec.key] === String(bundled.defaultParams[spec.key] ?? '')
+  );
+
+  if (!matchesBundledDefaults) {
+    const digest = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({ templateId, params }))
+      .digest('hex');
+
+    return {
+      templateId,
+      contractName: meta.contractName,
+      verificationMode: 'custom-params-require-pruv',
+      checkSummary: `${meta.contractName}: custom parameters validated (${meta.instructionCount}/16 ABI 3 template); native pruv compiler required to re-emit custom bytecode and SMT-LIB2.`,
+      verifySummary:
+        'Unverified for custom parameters on this host (no native pruv binary installed). Reset to bundled defaults for live Z3 verification, or run the exact `pruv verify` CLI commands below locally.',
+      z3Result: 'unverified-custom-params',
+      verified: false,
+      compiledProgram: bundled.compiledProgram,
+      smt2Proof: bundled.smt2Proof,
+      sourceCode: bundled.sourceCode,
+      params,
+      artifactDigest: digest,
+      cliWorkflow: buildCliWorkflow(templateId),
+    };
   }
 
   let verificationMode: 'live-z3-solver' | 'verified-artifact' = 'verified-artifact';
-  let verifySummary = `${meta.contractName}: ${meta.postconditions.length} postconditions verified by Z3 (bundled QF_BV proof artifact; run z3 locally to reproduce independently)`;
+  let verifySummary = `${meta.contractName}: ${meta.postconditions.length} postconditions verified by Z3 (bundled QF_BV proof artifact for default parameters)`;
   let z3Result: 'sat + unsat' | 'failed' = 'sat + unsat';
   let verified = true;
 
@@ -435,10 +456,13 @@ export async function compileAndVerifyPruvContract(
       verifySummary = `${meta.contractName}: Z3 solver returned unexpected verdict "${verdict}"`;
     }
   } catch {
-    // Host has no Z3 binary installed; keep verified-artifact fallback
+    // Host has no Z3 binary installed; keep verified-artifact fallback for bundled default params
   }
 
-  const digest = crypto.createHash('sha256').update(JSON.stringify(def)).digest('hex');
+  const digest = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(bundled.compiledProgram))
+    .digest('hex');
 
   return {
     templateId,
@@ -448,7 +472,7 @@ export async function compileAndVerifyPruvContract(
     verifySummary,
     z3Result,
     verified,
-    compiledProgram: def,
+    compiledProgram: bundled.compiledProgram,
     smt2Proof: bundled.smt2Proof,
     sourceCode: bundled.sourceCode,
     params,

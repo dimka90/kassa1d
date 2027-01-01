@@ -37,7 +37,11 @@ export interface PortableCommerceReceipt {
 export interface ReceiptVerificationResult {
   valid: boolean;
   kind: 'noidobj3-opening' | 'parano1d-contract-receipt' | 'kassa1d-portable-receipt' | 'mainnet-txid' | 'unknown';
-  verificationScope: 'offline-cryptographic' | 'local-node-consensus' | 'live-explorer-mainnet';
+  verificationScope:
+    | 'offline-cryptographic'
+    | 'structural-integrity-only'
+    | 'local-node-consensus'
+    | 'live-explorer-mainnet';
   summary: string;
   details: Record<string, unknown>;
   explorerUrl?: string;
@@ -198,16 +202,22 @@ export async function verifyReceiptInput(rawInput: string): Promise<ReceiptVerif
           parsed.txHash && /^[0-9a-f]{64}$/i.test(parsed.txHash.replace(/^0x/, ''))
             ? await fetchParano1dTransaction(parsed.txHash).catch(() => null)
             : null;
+        const mainnetConfirmed = Boolean(txCheck?.confirmed);
+        const fullyVerified = sealValid && mainnetConfirmed;
 
         return {
-          valid: sealValid,
+          valid: fullyVerified,
           kind: 'kassa1d-portable-receipt',
-          verificationScope: txCheck?.confirmed ? 'live-explorer-mainnet' : 'offline-cryptographic',
-          summary: sealValid
-            ? txCheck?.confirmed
-              ? `Portable receipt seal verified offline AND confirmed on Parano1d Mainnet block #${txCheck.height}.`
-              : 'Portable receipt cryptographic SHA-256 seal verified offline (zero tampering detected).'
-            : 'Receipt integrity check FAILED: payload was altered after issuance.',
+          verificationScope: fullyVerified
+            ? 'live-explorer-mainnet'
+            : sealValid
+              ? 'structural-integrity-only'
+              : 'offline-cryptographic',
+          summary: fullyVerified
+            ? `Portable receipt SHA-256 seal intact AND transaction confirmed on Parano1d Mainnet block #${txCheck?.height}.`
+            : sealValid
+              ? 'SHA-256 structural integrity intact (zero tampering), but the referenced txid is NOT confirmed on Parano1d Mainnet. Structural integrity alone does not prove payment settlement.'
+              : 'Receipt integrity check FAILED: payload was altered after issuance.',
           details: {
             receiptId: parsed.receiptId,
             orderId: parsed.orderId,
@@ -217,10 +227,11 @@ export async function verifyReceiptInput(rawInput: string): Promise<ReceiptVerif
             merchantAddress: parsed.merchantAddress,
             paymentRail: parsed.paymentRail,
             issuedAt: parsed.issuedAt,
+            integrityValid: sealValid,
             commitmentMatch: sealValid,
             expectedCommitment: recomputed.commitmentSha256,
             providedCommitment: parsed.commitmentSha256,
-            mainnetConfirmed: Boolean(txCheck?.confirmed),
+            mainnetConfirmed,
             mainnetHeight: txCheck?.height ?? null,
             escrowContract: parsed.escrowContract ?? null,
           },

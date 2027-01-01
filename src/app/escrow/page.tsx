@@ -27,7 +27,11 @@ interface TemplateMeta {
 interface CompileResult {
   templateId: string;
   contractName: string;
-  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
+  verificationMode:
+    | 'live-pruv-z3'
+    | 'live-z3-solver'
+    | 'verified-artifact'
+    | 'custom-params-require-pruv';
   checkSummary: string;
   verifySummary: string;
   z3Result: string;
@@ -74,17 +78,7 @@ export default function EscrowStudioPage() {
     if (!activeTemplate) return;
     const defaults: Record<string, string> = {};
     for (const p of activeTemplate.params) {
-      if (tipHeight > 0 && p.key === 'min_confirm_height') {
-        defaults[p.key] = String(tipHeight + 20);
-      } else if (tipHeight > 0 && p.key === 'first_unlock_height') {
-        defaults[p.key] = String(tipHeight + 60);
-      } else if (tipHeight > 0 && p.key === 'expiry_height') {
-        defaults[p.key] = String(
-          tipHeight + (activeTemplate.id === 'kassa_escrow' ? 20_160 : 86_400)
-        );
-      } else {
-        defaults[p.key] = p.defaultValue;
-      }
+      defaults[p.key] = p.defaultValue;
     }
     setParamValues(defaults);
     setError('');
@@ -116,7 +110,7 @@ export default function EscrowStudioPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeTemplate, tipHeight]);
+  }, [activeTemplate]);
 
   async function runCompileAndVerify() {
     setCompiling(true);
@@ -281,15 +275,23 @@ export default function EscrowStudioPage() {
             {result ? (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-4">
-                  <span className="kassa-seal">
+                  <span
+                    className={
+                      result.verified
+                        ? 'kassa-seal'
+                        : 'inline-flex items-center gap-1.5 rounded border border-[#e3b978] bg-[var(--color-warn-soft)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--color-warn)]'
+                    }
+                  >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Z3 {result.z3Result} (
-                    {result.verificationMode === 'live-pruv-z3'
-                      ? 'Live Pruv + Z3'
-                      : result.verificationMode === 'live-z3-solver'
-                        ? 'Live Z3 Solver'
-                        : 'Verified Artifact'}
-                    )
+                    {result.verified
+                      ? `Z3 ${result.z3Result} (${
+                          result.verificationMode === 'live-pruv-z3'
+                            ? 'Live Pruv + Z3'
+                            : result.verificationMode === 'live-z3-solver'
+                              ? 'Live Z3 Solver'
+                              : 'Verified Artifact'
+                        })`
+                      : 'Custom Params Require Local pruv'}
                   </span>
                   <div className="flex gap-2">
                     <button

@@ -7,6 +7,7 @@ import {
   type PruvTemplateId,
 } from '@/lib/pruv-contracts';
 import { checkApiRateLimit } from '@/lib/rate-limit';
+import { decodeNoidObj3Opening } from '@/lib/receipt-verifier';
 import { mutateKitDb, readKitDb, type TrackedPruvInstance } from '@/lib/store';
 
 export const runtime = 'nodejs';
@@ -54,14 +55,34 @@ export async function POST(req: NextRequest) {
 
     let saved: TrackedPruvInstance | undefined;
     if (body.saveInstance) {
+      let validatedOpeningHex: string | undefined;
+      if (typeof body.openingHex === 'string' && body.openingHex.trim()) {
+        const decodedOpening = decodeNoidObj3Opening(body.openingHex.trim());
+        if (!decodedOpening || !decodedOpening.valid) {
+          return NextResponse.json(
+            { ok: false, error: 'Provided openingHex is not a valid canonical 699-byte NOIDOBJ3 opening.' },
+            { status: 400 }
+          );
+        }
+        validatedOpeningHex = body.openingHex.trim().toLowerCase();
+      }
+      const validatedSlotIndex =
+        body.slotIndex !== undefined && Number.isInteger(Number(body.slotIndex)) && Number(body.slotIndex) >= 0
+          ? Number(body.slotIndex)
+          : undefined;
+      const validatedCreationId =
+        typeof body.creationId === 'string' && /^(0|[1-9][0-9]*)$/.test(body.creationId.trim())
+          ? body.creationId.trim()
+          : undefined;
+
       saved = await mutateKitDb((db) => {
         const entry: TrackedPruvInstance = {
           id: `pruv-${crypto.randomBytes(4).toString('hex')}`,
           templateId: compiled.templateId,
           contractName: compiled.contractName,
-          openingHex: typeof body.openingHex === 'string' ? body.openingHex.trim() : undefined,
-          slotIndex: Number.isFinite(Number(body.slotIndex)) ? Number(body.slotIndex) : undefined,
-          creationId: typeof body.creationId === 'string' ? body.creationId.trim() : undefined,
+          openingHex: validatedOpeningHex,
+          slotIndex: validatedSlotIndex,
+          creationId: validatedCreationId,
           buyerAddress: compiled.params.buyer_key || '',
           merchantAddress: compiled.params.merchant_key || '',
           expiryHeight: Number(compiled.params.expiry_height || 0),

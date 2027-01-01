@@ -4,13 +4,13 @@
  * balance queries, and fail-closed on-chain transaction verification.
  */
 
-import { BRAND } from '@/config/brand';
+import { BRAND } from '../config/brand.ts';
 import {
   formatNoidFromMicronoid,
   isValidParano1dAddress,
   parseNoidToMicronoid,
-} from './parano1d-bech32';
-import { fetchAddressSnapshot, fetchParano1dTransaction } from './parano1d-client';
+} from './parano1d-bech32.ts';
+import { fetchAddressSnapshot, fetchParano1dTransaction } from './parano1d-client.ts';
 
 export interface ChainBalance {
   symbol: string;
@@ -109,9 +109,19 @@ export const parano1dChainAdapter: ChainAdapter = {
     txHash,
     expectedRecipient,
     expectedAmount,
+    expectedAsset,
   }: VerifyTxParams): Promise<ChainTxVerification> {
     const clean = txHash.trim().toLowerCase().replace(/^0x/, '');
     const explorerUrl = this.explorerTxUrl(clean);
+
+    if (expectedAsset && expectedAsset.trim().toUpperCase() !== 'NOID') {
+      return {
+        verified: false,
+        txHash: clean,
+        explorerUrl,
+        reason: `Unsupported settlement asset "${expectedAsset}". Direct Parano1d verification currently supports native NOID only.`,
+      };
+    }
 
     if (!/^[0-9a-f]{64}$/.test(clean)) {
       return {

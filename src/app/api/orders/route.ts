@@ -89,7 +89,9 @@ export async function POST(req: NextRequest) {
 
     const result = await mutateKitDb((db) => {
       const duplicate = db.orders.find(
-        (o) => o.txHash.toLowerCase() === txHash.toLowerCase()
+        (o) =>
+          o.txHash.toLowerCase() === txHash.toLowerCase() &&
+          o.shopSlug.toLowerCase() === shop.slug.toLowerCase()
       );
       if (duplicate) {
         return { conflict: true as const, existingId: duplicate.id };

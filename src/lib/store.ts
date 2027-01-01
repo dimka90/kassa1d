@@ -51,7 +51,7 @@ export interface TrackedPruvInstance {
   merchantAddress: string;
   expiryHeight: number;
   artifactDigest: string;
-  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact';
+  verificationMode: 'live-pruv-z3' | 'live-z3-solver' | 'verified-artifact' | 'custom-params-require-pruv';
   createdAt: string;
 }
 
@@ -174,10 +174,23 @@ export function readKitDb(): KitDb {
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 
+const MAX_SHOPS = 200;
+const MAX_ORDERS = 500;
+const MAX_PRUV_INSTANCES = 200;
+
+/**
+ * Serialized atomic JSON store for single-replica persistent volume deployments (e.g. Railway Volume).
+ * Swap for PostgreSQL when scaling horizontally across multiple stateless containers.
+ */
 export function mutateKitDb<T>(fn: (db: KitDb) => T): Promise<T> {
   const next = writeQueue.then(() => {
     const db = readKitDb();
     const result = fn(db);
+    if (db.shops.length > MAX_SHOPS) db.shops = db.shops.slice(0, MAX_SHOPS);
+    if (db.orders.length > MAX_ORDERS) db.orders = db.orders.slice(0, MAX_ORDERS);
+    if (db.pruvInstances.length > MAX_PRUV_INSTANCES) {
+      db.pruvInstances = db.pruvInstances.slice(0, MAX_PRUV_INSTANCES);
+    }
     const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
     fs.renameSync(tmpPath, DB_PATH);

@@ -13,8 +13,9 @@ import {
   decodeNoidObj3Opening,
   verifyReceiptInput,
 } from '../src/lib/receipt-verifier.ts';
-import { validateOriginRefundAddress } from '../src/lib/multichain-39.ts';
+import { toMinorUnits, validateOriginRefundAddress } from '../src/lib/multichain-39.ts';
 import { compileAndVerifyPruvContract, PRUV_TEMPLATES } from '../src/lib/pruv-contracts.ts';
+import { parano1dChainAdapter } from '../src/lib/chain-adapter.ts';
 
 test('Parano1d bech32m validates canonical mainnet addresses and rejects invalid forms', () => {
   const mainnetAddr = 'o1sk6hjgwlwpmcakadasu5g7dwqcmdzvk74h687dc26ec6zd204teswyr5zm';
@@ -25,17 +26,11 @@ test('Parano1d bech32m validates canonical mainnet addresses and rejects invalid
     assert.equal(encodeParano1dAddress(decoded.bytes), mainnetAddr);
   }
 
-  // Corrupt last checksum character
   const corrupted = mainnetAddr.slice(0, -1) + (mainnetAddr.endsWith('m') ? 'q' : 'm');
   assert.equal(isValidParano1dAddress(corrupted), false);
-
-  // Reject mixed case
   assert.equal(isValidParano1dAddress('O1' + mainnetAddr.slice(2)), false);
-
-  // Reject wrong HRP
   assert.equal(isValidParano1dAddress('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'), false);
 
-  // Reject all-zero 32-byte commitment
   const zeroAddr = encodeParano1dAddress(new Uint8Array(32));
   assert.equal(isValidParano1dAddress(zeroAddr), false);
 });
@@ -64,7 +59,7 @@ test('Canonical 699-byte NOIDOBJ3 offline decoder validates structure and reject
   buf.writeBigUInt64LE(1_000_000n, 674);
   buf.writeBigUInt64LE(0n, 682);
   buf.writeBigUInt64LE(5_000_000n, 690);
-  buf[698] = 0x0a; // claim_can_close | recovery_can_close
+  buf[698] = 0x0a;
 
   const res = decodeNoidObj3Opening(buf.toString('hex'));
   assert.ok(res);
@@ -76,18 +71,13 @@ test('Canonical 699-byte NOIDOBJ3 offline decoder validates structure and reject
   assert.equal(res.details.maxFeeNoid, '1');
   assert.equal(res.details.maxPayoutNoid, '5');
 
-  // Bad ABI version rejected
   const badAbi = Buffer.from(buf);
   badAbi.writeUInt16LE(2, 8);
-  const badAbiRes = decodeNoidObj3Opening(badAbi.toString('hex'));
-  assert.equal(badAbiRes?.valid, false);
-
-  // Truncated length rejected
-  const truncated = decodeNoidObj3Opening(buf.subarray(0, 698).toString('hex'));
-  assert.equal(truncated?.valid, false);
+  assert.equal(decodeNoidObj3Opening(badAbi.toString('hex'))?.valid, false);
+  assert.equal(decodeNoidObj3Opening(buf.subarray(0, 698).toString('hex'))?.valid, false);
 });
 
-test('Kassa1d portable commerce receipt detects 1-character tampering offline', async () => {
+test('Kassa1d portable receipt distinguishes unconfirmed integrity from confirmed settlement and catches tampering', async () => {
   const receipt = buildPortableCommerceReceipt({
     receiptId: 'rcpt_test_01',
     orderId: 'KS-1001',
@@ -101,14 +91,37 @@ test('Kassa1d portable commerce receipt detects 1-character tampering offline', 
     issuedAt: '2027-01-01T11:00:00.000Z',
   });
 
-  const validRes = await verifyReceiptInput(JSON.stringify(receipt));
-  assert.equal(validRes.valid, true);
-  assert.equal(validRes.kind, 'kassa1d-portable-receipt');
+  // Unconfirmed dummy txHash: structural integrity passes, but valid MUST fail closed (false)
+  const unconfirmedRes = await verifyReceiptInput(JSON.stringify(receipt));
+  assert.equal(unconfirmedRes.valid, false);
+  assert.equal(unconfirmedRes.verificationScope, 'structural-integrity-only');
+  assert.equal(unconfirmedRes.details.integrityValid, true);
+  assert.equal(unconfirmedRes.details.mainnetConfirmed, false);
 
-  // Tamper amount from 48 NOID -> 49 NOID
+  // Tamper 1 character -> integrityValid MUST be false
   const tampered = { ...receipt, amountNoid: '49 NOID' };
   const tamperedRes = await verifyReceiptInput(JSON.stringify(tampered));
   assert.equal(tamperedRes.valid, false);
+  assert.equal(tamperedRes.details.integrityValid, false);
+});
+
+test('ChainAdapter fails closed on unsupported expectedAsset', async () => {
+  const res = await parano1dChainAdapter.verifyTransaction({
+    txHash: 'a'.repeat(64),
+    expectedRecipient: 'o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj',
+    expectedAmount: 10,
+    expectedAsset: 'FAKECOIN',
+  });
+  assert.equal(res.verified, false);
+  assert.match(res.reason || '', /Unsupported settlement asset/i);
+});
+
+test('Lossless decimal-to-minor-units preserves full 18 and 24 decimal precision', () => {
+  assert.equal(toMinorUnits('1.123456789012345678', 18), '1123456789012345678');
+  assert.equal(toMinorUnits('0.000000000000000001', 18), '1');
+  assert.equal(toMinorUnits('2.5', 24), '2500000000000000000000000');
+  assert.throws(() => toMinorUnits('1.1234567', 6));
+  assert.throws(() => toMinorUnits('0', 6));
 });
 
 test('Fail-closed origin refund address validation across chain families', () => {
@@ -125,11 +138,14 @@ test('Fail-closed origin refund address validation across chain families', () =>
     validateOriginRefundAddress('tron', 'TKW45X9UrDTamcSxqHnFAM58k1qq1P6UJf'),
     true
   );
-  assert.equal(validateOriginRefundAddress('tron', '0x4a267fC4Fbf627Ae4C8A9139708d60981c53c550'), false);
+  assert.equal(
+    validateOriginRefundAddress('tron', '0x4a267fC4Fbf627Ae4C8A9139708d60981c53c550'),
+    false
+  );
   assert.equal(validateOriginRefundAddress('sol', ''), false);
 });
 
-test('All 3 Kassa1d Pruv ABI 3 contracts compile and verify cleanly', async () => {
+test('All 3 Kassa1d Pruv ABI 3 contracts compile, enforce height bounds, and verify cleanly', async () => {
   assert.equal(PRUV_TEMPLATES.length, 3);
   for (const tpl of PRUV_TEMPLATES) {
     const res = await compileAndVerifyPruvContract(tpl.id);
@@ -138,4 +154,18 @@ test('All 3 Kassa1d Pruv ABI 3 contracts compile and verify cleanly', async () =
     assert.match(res.smt2Proof, /\(set-logic QF_BV\)/);
     assert.equal((res.compiledProgram as { kind?: string }).kind, 'custom_program');
   }
+
+  // Invalid height ordering must fail closed
+  await assert.rejects(() =>
+    compileAndVerifyPruvContract('kassa_escrow', {
+      min_confirm_height: '500000',
+      expiry_height: '450000',
+    })
+  );
+  await assert.rejects(() =>
+    compileAndVerifyPruvContract('kassa_pass', {
+      pass_budget: '1000000',
+      per_visit_cap: '2000000',
+    })
+  );
 });

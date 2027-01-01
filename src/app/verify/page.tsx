@@ -214,21 +214,37 @@ export default function VerifyPage() {
                 className={`flex items-start gap-3 rounded border p-4 ${
                   result.valid
                     ? 'border-[var(--color-accent-border)] bg-[var(--color-accent-soft)]'
-                    : 'border-[var(--color-error)] bg-[var(--color-error-soft)]'
+                    : result.verificationScope === 'structural-integrity-only'
+                      ? 'border-[#e3b978] bg-[var(--color-warn-soft)]'
+                      : 'border-[var(--color-error)] bg-[var(--color-error-soft)]'
                 }`}
               >
                 {result.valid ? (
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-accent)]" />
                 ) : (
-                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-error)]" />
+                  <ShieldAlert
+                    className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      result.verificationScope === 'structural-integrity-only'
+                        ? 'text-[var(--color-warn)]'
+                        : 'text-[var(--color-error)]'
+                    }`}
+                  />
                 )}
                 <div className="min-w-0">
                   <p
                     className={`text-sm font-bold ${
-                      result.valid ? 'text-[var(--color-accent)]' : 'text-[var(--color-error)]'
+                      result.valid
+                        ? 'text-[var(--color-accent)]'
+                        : result.verificationScope === 'structural-integrity-only'
+                          ? 'text-[var(--color-warn)]'
+                          : 'text-[var(--color-error)]'
                     }`}
                   >
-                    {result.valid ? 'Verified' : 'Rejected / Unverified'}
+                    {result.valid
+                      ? 'Verified'
+                      : result.verificationScope === 'structural-integrity-only'
+                        ? 'Integrity Intact (Unconfirmed on Mainnet)'
+                        : 'Rejected / Unverified'}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink)]">
                     {result.summary}

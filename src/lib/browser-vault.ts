@@ -134,21 +134,36 @@ export async function unlockBrowserVault(
   if (envelope.format !== FORMAT_TAG) {
     throw new Error('Unsupported vault format.');
   }
+  const iterations = Number(envelope.iterations);
+  if (!Number.isInteger(iterations) || iterations < 100_000 || iterations > 2_000_000) {
+    throw new Error('Invalid vault KDF iteration count.');
+  }
   const salt = hexToBytes(envelope.saltHex);
   const iv = hexToBytes(envelope.ivHex);
   const cipher = hexToBytes(envelope.ciphertextHex);
-  const key = await deriveAesKey(passphrase, salt, envelope.iterations || PBKDF2_ITERATIONS);
+  if (salt.length !== 16 || iv.length !== 12 || cipher.length < 16) {
+    throw new Error('Corrupted vault cryptographic envelope metadata.');
+  }
+  const key = await deriveAesKey(passphrase, salt, iterations);
 
+  let masterSecretHex = '';
   try {
     const plain = new Uint8Array(
       await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, cipher as BufferSource)
     );
-    const masterSecretHex = new TextDecoder().decode(plain);
-    const previewAddress = await deriveVaultPreviewAddress(masterSecretHex);
-    return { masterSecretHex, previewAddress };
+    masterSecretHex = new TextDecoder().decode(plain);
   } catch {
     throw new Error('Wrong passphrase or corrupted local vault envelope.');
   }
+
+  const previewAddress = await deriveVaultPreviewAddress(masterSecretHex);
+  if (
+    envelope.previewAddress &&
+    previewAddress.toLowerCase() !== envelope.previewAddress.trim().toLowerCase()
+  ) {
+    throw new Error('Vault integrity mismatch: stored preview address does not match decrypted secret.');
+  }
+  return { masterSecretHex, previewAddress };
 }
 
 export function loadStoredVaultEnvelope(): EncryptedVaultEnvelope | null {
@@ -156,8 +171,19 @@ export function loadStoredVaultEnvelope(): EncryptedVaultEnvelope | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as EncryptedVaultEnvelope;
-    return parsed && parsed.format === FORMAT_TAG ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<EncryptedVaultEnvelope>;
+    if (
+      !parsed ||
+      parsed.format !== FORMAT_TAG ||
+      typeof parsed.saltHex !== 'string' ||
+      typeof parsed.ivHex !== 'string' ||
+      typeof parsed.ciphertextHex !== 'string' ||
+      typeof parsed.previewAddress !== 'string' ||
+      typeof parsed.iterations !== 'number'
+    ) {
+      return null;
+    }
+    return parsed as EncryptedVaultEnvelope;
   } catch {
     return null;
   }

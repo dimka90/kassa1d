@@ -178,12 +178,18 @@ export function validateOriginRefundAddress(blockchain: string, addr: string): b
   return /^[a-zA-Z0-9:._-]{20,120}$/.test(clean);
 }
 
-function toMinorUnits(amount: number, decimals: number): string {
+export function toMinorUnits(amountInput: string | number, decimals: number): string {
   const safeDecimals = Math.max(0, Math.min(24, Math.floor(decimals)));
-  const fixed = amount.toFixed(Math.min(safeDecimals, 8));
-  const [whole, frac = ''] = fixed.split('.');
-  const padded = frac.padEnd(safeDecimals, '0').slice(0, safeDecimals);
-  const minor = BigInt(whole || '0') * 10n ** BigInt(safeDecimals) + BigInt(padded || '0');
+  const raw = (typeof amountInput === 'number' ? amountInput.toString() : String(amountInput ?? '')).trim();
+  if (!/^\d+(\.\d+)?$/.test(raw)) {
+    throw new Error('Deposit amount must be a positive canonical decimal number.');
+  }
+  const [whole, frac = ''] = raw.split('.');
+  if (frac.length > safeDecimals) {
+    throw new Error(`Amount exceeds ${safeDecimals} decimal places for this asset.`);
+  }
+  const padded = frac.padEnd(safeDecimals, '0');
+  const minor = BigInt(whole) * 10n ** BigInt(safeDecimals) + BigInt(padded || '0');
   if (minor <= 0n) throw new Error('Deposit amount must be greater than zero.');
   return minor.toString();
 }
@@ -209,7 +215,7 @@ export interface CrossChainNoidQuote {
 
 export async function createCrossChainToNoidQuote(params: {
   originAssetId: string;
-  amountIn: number;
+  amountIn: number | string;
   destinationParano1dAddress: string;
   originRefundAddress?: string;
   dry?: boolean;
@@ -217,7 +223,9 @@ export async function createCrossChainToNoidQuote(params: {
   if (!isValidParano1dAddress(params.destinationParano1dAddress)) {
     throw new Error('Destination must be a valid canonical Parano1d o1... bech32m address.');
   }
-  if (!Number.isFinite(params.amountIn) || params.amountIn <= 0) {
+  const amountStr = String(params.amountIn ?? '').trim();
+  const amountNum = Number(amountStr);
+  if (!/^\d+(\.\d+)?$/.test(amountStr) || !Number.isFinite(amountNum) || amountNum <= 0) {
     throw new Error('Enter a positive deposit amount.');
   }
 
@@ -226,9 +234,16 @@ export async function createCrossChainToNoidQuote(params: {
   if (!token) {
     throw new Error('Selected origin token was not found in the live 1Click registry.');
   }
+  if (!Number.isFinite(token.price) || token.price <= 0) {
+    throw new Error(
+      `Live USD market price is currently unavailable for ${token.symbol} on ${getChainLabel(token.blockchain)}. Choose another asset.`
+    );
+  }
 
-  const estimatedUsd =
-    token.price > 0 ? Number((params.amountIn * token.price).toFixed(2)) : Number(params.amountIn.toFixed(2));
+  // Validate exact minor unit conversion upfront (fail closed on excess decimals)
+  const amountMinor = toMinorUnits(amountStr, token.decimals);
+
+  const estimatedUsd = Number((amountNum * token.price).toFixed(2));
   const solverSpreadBps = 50; // 0.50% solver execution buffer
   const netUsd = estimatedUsd * (1 - solverSpreadBps / 10_000);
   const estimatedNoidOut = Number((netUsd / noidPrice.usdPerNoid).toFixed(4));
@@ -256,7 +271,7 @@ export async function createCrossChainToNoidQuote(params: {
         originChainLabel: getChainLabel(token.blockchain),
         originSymbol: token.symbol,
         originAssetId: token.assetId,
-        amountInFormatted: String(params.amountIn),
+        amountInFormatted: amountStr,
         estimatedUsd,
         noidUsdRate: noidPrice.usdPerNoid,
         noidPriceSource: noidPrice.source,
@@ -289,7 +304,7 @@ export async function createCrossChainToNoidQuote(params: {
         originAsset: token.assetId,
         depositType: 'ORIGIN_CHAIN',
         destinationAsset: KASSA1D_BASE_USDC_ASSET_ID,
-        amount: toMinorUnits(params.amountIn, token.decimals),
+        amount: amountMinor,
         refundTo: refundAddr,
         refundType: 'ORIGIN_CHAIN',
         recipient: treasuryRecipient,
