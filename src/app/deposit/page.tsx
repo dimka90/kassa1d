@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Copy, RefreshCw, Search } from 'lucide-react';
+import { Copy, RefreshCw, Search } from 'lucide-react';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import { formatCleanNumber, isValidParano1dAddress } from '@/lib/parano1d-bech32';
 
@@ -151,63 +151,81 @@ export default function DepositPage() {
   }
 
   return (
-    <div className="kassa-container py-10">
-      <div className="max-w-3xl">
-        <h1 className="font-editorial text-4xl font-bold tracking-tight text-[var(--color-ink)]">
-          Deposit from 39 chains into NOID
-        </h1>
-        <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-ink-2)]">
-          Live routing powered by the 1Click NEAR Intents token registry ({chains.length || 39}{' '}
-          chains, {tokens.length || 235} assets) paired with live SafeTrade / NoidExplorer NOID
-          market pricing.
-        </p>
+    <div className="kassa-container audit-shell">
+      <div className="audit-head">
+        <div>
+          <h1>Deposit from 39 chains into NOID.</h1>
+          <p className="lead mt-4 text-[var(--color-ink-2)]">
+            Live routing from the 1Click NEAR Intents registry paired with SafeTrade NOID market
+            pricing.
+          </p>
+        </div>
+        <dl className="metric-specimen">
+          <div className="metric-specimen-row">
+            <dt className="metric-specimen-label">Live origin chains</dt>
+            <dd className="metric-specimen-value metric-specimen-value--signal">
+              {loadingRegistry ? 'Syncing…' : chains.length || 39}
+            </dd>
+          </div>
+          <div className="metric-specimen-row">
+            <dt className="metric-specimen-label">Supported tokens</dt>
+            <dd className="metric-specimen-value">
+              {loadingRegistry ? 'Syncing…' : tokens.length || 235}
+            </dd>
+          </div>
+        </dl>
       </div>
 
-      {registryError ? (
-        <div className="mt-6 rounded border border-[var(--color-error)] bg-[var(--color-error-soft)] p-4 text-sm text-[var(--color-error)]">
-          {registryError}
-        </div>
-      ) : null}
+      {registryError ? <div className="specimen-alert-error mt-6">{registryError}</div> : null}
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        {/* Left: Live 39-Chain Picker */}
-        <section className="kassa-card p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[var(--color-ink)]">1. Choose origin chain</h2>
-            <span className="font-mono text-xs text-[var(--color-muted)]">
-              {loadingRegistry ? 'Loading...' : `${filteredChains.length} / ${chains.length}`}
+      <div className="audit-work-grid">
+        {/* Left: Live 39-Chain Character Grid */}
+        <section className="specimen-frame space-y-4">
+          <div className="flex items-baseline justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
+            <h2>Origin chain</h2>
+            <span className="font-mono-fig text-xs text-[var(--color-muted)]">
+              {loadingRegistry ? 'Loading…' : `${filteredChains.length} / ${chains.length}`}
             </span>
           </div>
 
-          <div className="relative mt-3">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--color-muted)]" />
+          <div className="relative">
+            <label htmlFor="chain-filter" className="visually-hidden">
+              Filter origin chains
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[var(--color-muted)]"
+            />
             <input
+              id="chain-filter"
+              name="chainFilter"
               type="text"
               value={chainFilter}
               onChange={(e) => setChainFilter(e.target.value)}
-              placeholder="Search Bitcoin, Solana, Base, Zcash, TRON, TON..."
-              className="kassa-input !pl-9"
+              placeholder="Filter Bitcoin, Solana, Base, Zcash, TRON, TON…"
+              className="kassa-input !pl-10"
             />
           </div>
 
-          <div className="mt-4 grid max-h-[420px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+          <div className="grid max-h-[460px] grid-cols-2 gap-px overflow-y-auto border border-[var(--color-rule)] bg-[var(--color-rule)] sm:grid-cols-3">
             {filteredChains.map((chain) => {
               const active = chain.id === selectedChain;
               return (
                 <button
                   key={chain.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setSelectedChain(chain.id)}
-                  className={`rounded border p-2.5 text-left transition-colors cursor-pointer ${
+                  className={`p-3 text-left cursor-pointer ${
                     active
-                      ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-cotton)]'
-                      : 'border-[var(--color-rule)] bg-[var(--color-paper-hi)] text-[var(--color-ink)] hover:border-[var(--color-ink-2)]'
+                      ? 'bg-[var(--color-ink)] text-[var(--color-paper)]'
+                      : 'bg-[var(--color-paper)] text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]'
                   }`}
                 >
-                  <p className="text-xs font-bold truncate">{chain.label}</p>
+                  <p className="truncate text-sm font-medium">{chain.label}</p>
                   <p
-                    className={`mt-0.5 font-mono text-[11px] truncate ${
-                      active ? 'text-[var(--color-paper-2)]' : 'text-[var(--color-muted)]'
+                    className={`mt-1 truncate font-mono-fig text-xs ${
+                      active ? 'text-[var(--color-ink-muted)]' : 'text-[var(--color-muted)]'
                     }`}
                   >
                     {chain.tokenCount} {chain.tokenCount === 1 ? 'asset' : 'assets'}
@@ -219,20 +237,22 @@ export default function DepositPage() {
         </section>
 
         {/* Right: Quote & Deposit Ticket */}
-        <section className="kassa-card p-6">
-          <h2 className="text-base font-bold text-[var(--color-ink)]">
-            2. Configure deposit to Parano1d
-          </h2>
+        <section className="specimen-frame space-y-6">
+          <div className="border-b border-[var(--color-rule)] pb-3">
+            <h2>Settlement parameters</h2>
+          </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+              <label htmlFor="origin-token" className="block text-sm font-medium text-[var(--color-ink-2)]">
                 Origin token ({chains.find((c) => c.id === selectedChain)?.label || selectedChain})
               </label>
               <select
+                id="origin-token"
+                name="originToken"
                 value={selectedAssetId}
                 onChange={(e) => setSelectedAssetId(e.target.value)}
-                className="kassa-input mt-1.5"
+                className="kassa-input mt-2"
               >
                 {chainTokens.map((tok) => (
                   <option key={tok.assetId} value={tok.assetId}>
@@ -243,167 +263,170 @@ export default function DepositPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
+              <label htmlFor="deposit-amount" className="block text-sm font-medium text-[var(--color-ink-2)]">
                 Deposit amount ({activeToken?.symbol || 'Token'})
               </label>
               <input
+                id="deposit-amount"
+                name="amountIn"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 value={amountIn}
                 onChange={(e) => setAmountIn(e.target.value)}
-                className="kassa-input fig mt-1.5 font-mono"
+                className="kassa-input font-mono-fig mt-2"
               />
             </div>
           </div>
 
-          <div className="mt-4">
-            <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
-                Parano1d destination address (bech32m o1...)
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label htmlFor="dest-o1" className="text-sm font-medium text-[var(--color-ink-2)]">
+                Parano1d destination address (bech32m o1…)
               </label>
               <span
-                className={`font-mono text-[11px] font-semibold ${
-                  destValid ? 'text-[var(--color-accent)]' : 'text-[var(--color-error)]'
+                className={`font-mono text-xs ${
+                  destValid ? 'text-[var(--color-success)]' : 'text-[var(--color-error)]'
                 }`}
               >
-                {destValid ? 'Valid bech32m checksum' : 'Invalid o1... address'}
+                {destValid ? 'Valid bech32m checksum' : 'Invalid o1… address'}
               </span>
             </div>
             <input
+              id="dest-o1"
+              name="destAddress"
               type="text"
               value={destAddress}
               onChange={(e) => setDestAddress(e.target.value)}
-              placeholder="o1..."
-              className="kassa-input mt-1.5 font-mono text-xs"
+              placeholder="o1…"
+              className="kassa-input mt-2 font-mono text-xs"
             />
           </div>
 
-          <div className="mt-4">
-            <label className="block text-xs font-semibold text-[var(--color-ink-2)]">
-              Origin-chain refund address (required for live 1Click deposit)
+          <div>
+            <label htmlFor="refund-addr" className="block text-sm font-medium text-[var(--color-ink-2)]">
+              Origin-chain refund address (required for live deposit)
             </label>
             <input
+              id="refund-addr"
+              name="refundAddress"
               type="text"
               value={refundAddress}
               onChange={(e) => setRefundAddress(e.target.value)}
-              placeholder="Your wallet on the origin chain in case a swap expires"
-              className="kassa-input mt-1.5 font-mono text-xs"
+              placeholder="Your wallet on the origin chain if a swap expires"
+              className="kassa-input mt-2 font-mono text-xs"
             />
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
+            <p className="helper-slot">
               Fail-closed safety: Kassa1d never substitutes burn or system addresses for refunds.
             </p>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => requestQuote(true)}
               disabled={quoting || !destValid || !selectedAssetId}
-              className="kassa-btn-primary"
+              className="btn btn--primary"
             >
-              {quoting ? 'Fetching live rate...' : 'Preview Live NOID Quote'}
-              <ArrowRight className="h-4 w-4" />
+              {quoting ? 'Fetching live rate…' : 'Preview live NOID quote'}
             </button>
 
             <button
               type="button"
               onClick={() => requestQuote(false)}
               disabled={quoting || !destValid || !selectedAssetId || !refundAddress.trim()}
-              className="kassa-btn-accent"
+              className="btn btn--secondary"
             >
-              Generate Live Deposit Address
+              Generate live deposit address
             </button>
           </div>
 
-          {quoteError ? (
-            <div className="mt-4 rounded border border-[var(--color-error)] bg-[var(--color-error-soft)] p-3 text-xs text-[var(--color-error)]">
-              {quoteError}
-            </div>
-          ) : null}
+          {quoteError ? <div className="specimen-alert-error">{quoteError}</div> : null}
 
           {quote ? (
-            <div className="mt-6 rounded border border-[var(--color-ink)] bg-[var(--color-paper-hi)] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-rule)] pb-3">
-                <span className="kassa-seal">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+            <div className="specimen-well space-y-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-rule-2)] pb-3">
+                <span className="specimen-stamp">
                   {quote.mode === 'live-1click-deposit'
-                    ? 'Live 1Click Deposit Active'
-                    : 'Live Market Rate Preview'}
+                    ? 'Live 1Click deposit active'
+                    : 'Live market rate preview'}
                 </span>
-                <span className="font-mono text-xs text-[var(--color-muted)]">
-                  ETA ~{quote.timeEstimateSeconds}s
+                <span className="font-mono-fig text-xs text-[var(--color-muted)]">
+                  Estimated time {quote.timeEstimateSeconds}s
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="guide grid grid-cols-1 gap-6 border-b border-[var(--color-guide)] py-5 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-[var(--color-muted)]">You send</p>
-                  <p className="fig mt-1 font-mono text-lg font-bold text-[var(--color-ink)]">
+                  <p className="text-xs font-medium text-[var(--color-muted)]">You send</p>
+                  <p className="font-mono-fig mt-1 text-2xl text-[var(--color-ink)]">
                     {quote.amountInFormatted} {quote.originSymbol}
                   </p>
-                  <p className="font-mono text-xs text-[var(--color-muted)]">
-                    ~${quote.estimatedUsd.toFixed(2)} USD on {quote.originChainLabel}
+                  <p className="font-mono-fig mt-1 text-xs text-[var(--color-muted)]">
+                    About ${quote.estimatedUsd.toFixed(2)} USD on {quote.originChainLabel}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-[var(--color-muted)]">Estimated NOID settled</p>
-                  <p className="fig mt-1 font-editorial text-2xl font-bold text-[var(--color-accent)]">
+                <div className="sm:text-right">
+                  <p className="text-xs font-medium text-[var(--color-muted)]">
+                    Estimated NOID settled
+                  </p>
+                  <p className="font-mono-fig mt-1 text-3xl text-[var(--color-accent)]">
                     {formatCleanNumber(quote.estimatedNoidOut, 2)} NOID
                   </p>
-                  <p className="font-mono text-xs text-[var(--color-muted)]">
+                  <p className="font-mono-fig mt-1 text-xs text-[var(--color-muted)]">
                     1 NOID = ${quote.noidUsdRate.toFixed(4)}
                   </p>
                 </div>
               </div>
 
-              <p className="mt-3 font-mono text-[11px] text-[var(--color-muted)]">
+              <p className="font-mono text-xs text-[var(--color-muted)]">
                 Rate source: {quote.noidPriceSource}
               </p>
 
               {quote.depositAddress ? (
-                <div className="mt-5 flex flex-col items-center gap-4 border-t border-[var(--color-rule)] pt-5 sm:flex-row sm:items-start">
+                <div className="flex flex-col items-start gap-6 border-t border-[var(--color-rule)] pt-5 sm:flex-row">
                   <QrCodeBox
                     value={quote.depositAddress}
                     size={140}
                     label={`${quote.originChainLabel} deposit QR`}
                   />
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <p className="text-xs font-semibold text-[var(--color-ink)]">
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <p className="text-sm font-medium text-[var(--color-ink)]">
                       Send {quote.amountInFormatted} {quote.originSymbol} on {quote.originChainLabel}{' '}
                       to:
                     </p>
-                    <p className="rounded border border-[var(--color-rule)] bg-white p-2.5 font-mono text-xs break-all text-[var(--color-ink)]">
+                    <p className="border border-[var(--color-rule-2)] bg-[var(--color-paper)] p-3 font-mono text-xs break-all text-[var(--color-ink)]">
                       {quote.depositAddress}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => copyAddress(quote.depositAddress!)}
-                        className="kassa-btn-secondary !min-h-9 !px-3 !text-xs"
+                        className="btn btn--quiet"
                       >
-                        <Copy className="h-3.5 w-3.5" />
+                        <Copy aria-hidden="true" className="h-4 w-4" />
                         {copied ? 'Copied' : 'Copy address'}
                       </button>
                       <button
                         type="button"
                         onClick={checkSwapStatus}
                         disabled={checkingStatus}
-                        className="kassa-btn-secondary !min-h-9 !px-3 !text-xs"
+                        className="btn btn--quiet"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        {checkingStatus ? 'Checking...' : 'Check live 1Click status'}
+                        <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                        {checkingStatus ? 'Checking…' : 'Check 1Click status'}
                       </button>
                     </div>
                     {swapStatus ? (
-                      <pre className="max-h-36 overflow-auto rounded bg-[var(--color-ink)] p-2.5 font-mono text-[11px] text-[var(--color-paper)]">
+                      <pre className="specimen-code max-h-40">
                         {JSON.stringify(swapStatus, null, 2)}
                       </pre>
                     ) : null}
                   </div>
                 </div>
               ) : quote.note ? (
-                <p className="mt-4 rounded border border-[var(--color-rule)] bg-white p-3 text-xs text-[var(--color-ink-2)]">
+                <p className="border-t border-[var(--color-rule)] pt-4 text-sm text-[var(--color-ink-2)]">
                   {quote.note}
                 </p>
               ) : null}

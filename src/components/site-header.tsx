@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { BRAND } from '@/config/brand';
@@ -9,39 +9,77 @@ import { KassaLogo } from './kassa-logo';
 
 const NAV_ITEMS = [
   { href: '/deposit', label: 'Deposit' },
-  { href: '/store/kola-studio', label: 'Storefront' },
   { href: '/escrow', label: 'Pruv Escrow' },
-  { href: '/verify', label: 'Verify Receipt' },
+  { href: '/verify', label: 'Verify' },
   { href: '/vault', label: 'PQ Vault' },
-  { href: '/dashboard', label: 'Merchant Studio' },
+  { href: '/dashboard', label: 'Studio' },
 ];
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = query.trim();
+    if (!cleaned) {
+      router.push('/verify');
+      setOpen(false);
+      return;
+    }
+    if (cleaned.toLowerCase().startsWith('o1') && cleaned.length >= 50) {
+      router.push(`/dashboard?address=${encodeURIComponent(cleaned)}`);
+    } else {
+      router.push(`/verify?q=${encodeURIComponent(cleaned)}`);
+    }
+    setOpen(false);
+  }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--color-rule)] bg-[var(--color-paper)]/95 backdrop-blur-sm">
-      <div className="kassa-container flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 text-[var(--color-ink)] no-underline">
-          <KassaLogo size={30} />
-          <span className="font-editorial text-xl font-bold tracking-tight">{BRAND.name}</span>
+    <header className="kassa-header">
+      <div className="kassa-container kassa-header-inner">
+        <Link href="/" aria-label={`${BRAND.name} home`} className="kassa-wordmark">
+          <KassaLogo size={28} />
+          <span className="kassa-wordmark-text">{BRAND.name}</span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
+        <form
+          onSubmit={handleSearchSubmit}
+          role="search"
+          aria-label="Inspect Parano1d address or transaction"
+          className="kassa-search-bar"
+        >
+          <label htmlFor="header-lookup" className="visually-hidden">
+            Parano1d address or transaction hash
+          </label>
+          <input
+            id="header-lookup"
+            name="q"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Inspect o1… address or txid"
+            className="kassa-search-input"
+          />
+          <button type="submit" className="kassa-search-submit">
+            Inspect
+          </button>
+        </form>
+
+        <nav className="kassa-nav" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const active =
               pathname === item.href ||
-              (item.href.startsWith('/store') && pathname.startsWith('/store'));
+              (item.href === '/dashboard' &&
+                (pathname.startsWith('/store') || pathname.startsWith('/till')));
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded px-3 py-2 text-sm font-medium no-underline transition-colors ${
-                  active
-                    ? 'bg-[var(--color-cotton)] text-[var(--color-ink)] border border-[var(--color-rule)]'
-                    : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-paper-2)]'
-                }`}
+                aria-current={active ? 'page' : undefined}
+                className="kassa-nav-link"
               >
                 {item.label}
               </Link>
@@ -49,36 +87,51 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2">
-          <Link href="/dashboard" className="kassa-btn-primary !min-h-9 !px-4 !text-xs no-underline">
-            Launch Store
-          </Link>
-        </div>
-
         <button
           type="button"
-          className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded border border-[var(--color-rule)] bg-[var(--color-cotton)] text-[var(--color-ink)]"
+          className="lg:hidden inline-flex h-11 w-11 items-center justify-center border border-[var(--color-rule-2)] bg-transparent text-[var(--color-ink)] cursor-pointer"
           onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
           aria-label={open ? 'Close menu' : 'Open menu'}
         >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
         </button>
       </div>
 
       {open ? (
-        <div className="md:hidden border-t border-[var(--color-rule)] bg-[var(--color-paper-hi)] px-5 py-4">
-          <nav className="flex flex-col gap-1.5" aria-label="Mobile navigation">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className="rounded px-3 py-2.5 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-paper-2)] no-underline"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+        <div className="lg:hidden border-t border-[var(--color-rule)] bg-[var(--color-paper)] py-4">
+          <div className="kassa-container space-y-4">
+            <form onSubmit={handleSearchSubmit} className="flex gap-2">
+              <label htmlFor="mobile-lookup" className="visually-hidden">
+                Parano1d address or transaction hash
+              </label>
+              <input
+                id="mobile-lookup"
+                name="q"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Inspect o1… address or txid"
+                className="kassa-input"
+              />
+              <button type="submit" className="btn btn--secondary">
+                Inspect
+              </button>
+            </form>
+
+            <nav className="flex flex-col border-t border-[var(--color-rule)] pt-2" aria-label="Mobile navigation">
+              {NAV_ITEMS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center border-b border-[var(--color-rule)] text-sm font-medium text-[var(--color-ink)] no-underline"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
         </div>
       ) : null}
     </header>

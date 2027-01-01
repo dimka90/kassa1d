@@ -29,33 +29,27 @@ export function PaginationBar({
   return (
     <nav
       aria-label={`Pagination for ${label}`}
-      className={`flex flex-wrap items-center justify-between gap-2 border-t ${
-        compact ? 'px-3 py-2 text-xs' : 'mt-4 pt-3.5 text-xs'
+      className={`flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-rule)] text-xs text-[var(--color-muted)] ${
+        compact ? 'px-3 py-2' : 'mt-4 pt-4'
       }`}
-      style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
     >
-      <span className="fig">
-        {start}–{end} of {totalItems} {label}
+      <span className="font-mono-fig">
+        {start} to {end} of {totalItems} {label}
       </span>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
           aria-label="Previous page"
-          className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-[#f2f4f7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          style={{
-            background: 'var(--color-cotton)',
-            borderColor: 'var(--color-rule-2)',
-            color: 'var(--color-ink)',
-          }}
+          className="btn btn--quiet"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           Prev
         </button>
 
-        <span className="fig px-2 font-medium" style={{ color: 'var(--color-ink-2)' }}>
+        <span className="font-mono-fig px-2 text-[var(--color-ink-2)]">
           {safePage} / {totalPages}
         </span>
 
@@ -64,15 +58,10 @@ export function PaginationBar({
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
           aria-label="Next page"
-          className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-[#f2f4f7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-          style={{
-            background: 'var(--color-cotton)',
-            borderColor: 'var(--color-rule-2)',
-            color: 'var(--color-ink)',
-          }}
+          className="btn btn--quiet"
         >
           Next
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight aria-hidden="true" className="h-4 w-4" />
         </button>
       </div>
     </nav>

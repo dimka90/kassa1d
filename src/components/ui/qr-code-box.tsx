@@ -11,7 +11,7 @@ interface QrCodeBoxProps {
 }
 
 /**
- * Generates crisp real vector SVG QR codes (never blurry raster blocks or placeholders).
+ * Generates crisp real vector SVG QR codes printed in warm Specimen ink on oat paper.
  */
 export function QrCodeBox({ value, size = 196, label, sublabel }: QrCodeBoxProps) {
   const [svgMarkup, setSvgMarkup] = useState<string>('');
@@ -21,7 +21,7 @@ export function QrCodeBox({ value, size = 196, label, sublabel }: QrCodeBoxProps
     QRCode.toString(value, {
       type: 'svg',
       margin: 2,
-      color: { dark: '#0e1310', light: '#ffffff' },
+      color: { dark: '#181512', light: '#f6f0e4' },
       errorCorrectionLevel: 'M',
     })
       .then((svg) => {
@@ -36,33 +36,28 @@ export function QrCodeBox({ value, size = 196, label, sublabel }: QrCodeBoxProps
   }, [value]);
 
   return (
-    <div className="kassa-card inline-flex flex-col items-center gap-2.5 p-4">
+    <div className="inline-flex flex-col items-center gap-3 border border-[var(--color-rule-2)] bg-[var(--color-paper)] p-4">
       {svgMarkup ? (
         <div
           role="img"
           aria-label={label || 'Parano1d payment QR code'}
           style={{ width: size, height: size }}
-          className="block overflow-hidden rounded border border-[var(--color-rule)] bg-white [&>svg]:h-full [&>svg]:w-full"
+          className="block overflow-hidden border border-[var(--color-rule)] bg-[var(--color-paper)] [&>svg]:h-full [&>svg]:w-full"
           dangerouslySetInnerHTML={{ __html: svgMarkup }}
         />
       ) : (
         <div
-          style={{
-            width: size,
-            height: size,
-            background: 'var(--color-paper-2)',
-            color: 'var(--color-muted)',
-          }}
-          className="flex items-center justify-center rounded text-xs font-mono"
+          style={{ width: size, height: size }}
+          className="flex items-center justify-center border border-[var(--color-rule)] bg-[var(--color-paper-2)] font-mono text-xs text-[var(--color-muted)]"
         >
-          Generating QR...
+          Generating QR…
         </div>
       )}
       {label ? (
-        <span className="text-xs font-semibold text-[var(--color-ink)]">{label}</span>
+        <span className="text-xs font-medium text-[var(--color-ink)]">{label}</span>
       ) : null}
       {sublabel ? (
-        <span className="max-w-[230px] text-center font-mono text-[11px] leading-snug text-[var(--color-muted)] break-all">
+        <span className="max-w-[230px] text-center font-mono text-xs leading-snug text-[var(--color-muted)] break-all">
           {sublabel}
         </span>
       ) : null}

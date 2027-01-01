@@ -22,7 +22,6 @@ interface CustomSelectProps {
   options: CustomSelectOption[];
   placeholder?: string;
   searchable?: boolean;
-  pill?: boolean;
   minHeight?: number;
   align?: 'left' | 'right';
   menuWidthClass?: string;
@@ -36,8 +35,7 @@ export function CustomSelect({
   options,
   placeholder = 'Select an option',
   searchable,
-  pill = false,
-  minHeight,
+  minHeight = 48,
   align = 'left',
   menuWidthClass,
 }: CustomSelectProps) {
@@ -94,10 +92,8 @@ export function CustomSelect({
       minWidth: menuWidthClass ? width : undefined,
       zIndex: 600,
       ...(openUpward
-        ? { bottom: window.innerHeight - rect.top + 6 }
-        : { top: rect.bottom + 6 }),
-      borderColor: 'var(--color-rule)',
-      boxShadow: '0 14px 36px rgba(15, 23, 42, 0.14)',
+        ? { bottom: window.innerHeight - rect.top + 4 }
+        : { top: rect.bottom + 4 }),
     });
   }, [align, menuWidthClass]);
 
@@ -184,66 +180,21 @@ export function CustomSelect({
           setOpen((v) => !v);
           setQuery('');
         }}
-        className={`flex w-full items-center justify-between border bg-white text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-[#cbd5e1] cursor-pointer ${
-          pill ? 'gap-2.5 rounded-full pl-2 pr-3 py-1.5' : 'gap-3 rounded-xl px-3.5 py-2.5'
-        }`}
-        style={{
-          minHeight: minHeight ?? (pill ? 40 : 44),
-          borderColor: open ? 'var(--color-ink)' : 'var(--color-rule-2)',
-          boxShadow: open ? '0 0 0 3px rgba(36, 43, 56, 0.08)' : undefined,
-        }}
+        className="flex w-full items-center justify-between gap-3 border border-[var(--color-muted)] bg-[var(--color-paper)] px-4 py-2 text-left text-[var(--color-ink)] cursor-pointer hover:border-[var(--color-ink)]"
+        style={{ minHeight }}
       >
-        <div className={`flex min-w-0 flex-1 items-center ${pill ? 'gap-2' : 'gap-3'}`}>
-          {selected?.badge ? (
-            <span
-              className={`flex shrink-0 items-center justify-center border font-semibold ${
-                pill ? 'h-7 w-7 rounded-full text-[10px]' : 'h-8 w-8 rounded-lg text-[11px]'
-              }`}
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-rule)',
-                color: 'var(--color-ink)',
-              }}
-            >
-              {selected.badge}
-            </span>
-          ) : null}
-
-          <div className="min-w-0 flex-1">
-            <div
-              className={`truncate ${pill ? 'text-[13px] font-semibold' : 'text-sm font-medium'}`}
-              style={{ color: selected ? 'var(--color-ink)' : 'var(--color-muted)' }}
-            >
-              {selected ? (selected.triggerLabel ?? selected.label) : placeholder}
-            </div>
-            {selected?.sublabel && !(pill && selected.triggerLabel) ? (
-              <div className="truncate text-xs" style={{ color: 'var(--color-muted)' }}>
-                {selected.sublabel}
-              </div>
-            ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium text-[var(--color-ink)]">
+            {selected ? (selected.triggerLabel ?? selected.label) : placeholder}
           </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {selected?.rightTag ? (
-            <span
-              className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-rule)',
-                color: 'var(--color-ink-2)',
-              }}
-            >
-              {selected.rightTag}
-            </span>
+          {selected?.sublabel ? (
+            <div className="truncate text-xs text-[var(--color-muted)]">{selected.sublabel}</div>
           ) : null}
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-              open ? 'rotate-180' : ''
-            }`}
-            style={{ color: 'var(--color-muted)' }}
-          />
         </div>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-4 w-4 shrink-0 text-[var(--color-muted)] ${open ? 'rotate-180' : ''}`}
+        />
       </button>
 
       {open && menuStyle && typeof document !== 'undefined'
@@ -253,111 +204,73 @@ export function CustomSelect({
               role="listbox"
               aria-label={ariaLabel || placeholder}
               onKeyDown={handleKeyDown}
-              className={`overflow-hidden rounded-2xl border bg-white ${menuWidthClass || ''}`}
+              className={`border border-[var(--color-ink)] bg-[var(--color-paper)] ${menuWidthClass || ''}`}
               style={menuStyle}
             >
-          {showSearch ? (
-            <div
-              className="flex items-center gap-2 border-b px-3.5 py-2.5"
-              style={{ borderColor: 'var(--color-rule)' }}
-            >
-              <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-muted)' }} />
-              <input
-                ref={searchRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                className="w-full min-w-0 bg-transparent text-xs outline-none focus:outline-none"
-                style={{ color: 'var(--color-ink)' }}
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear filter"
-                  className="cursor-pointer"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+              {showSearch ? (
+                <div className="flex items-center gap-2 border-b border-[var(--color-rule)] px-3 py-2">
+                  <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-muted)]" />
+                  <input
+                    ref={searchRef}
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Filter options…"
+                    className="w-full min-w-0 bg-transparent text-sm text-[var(--color-ink)] outline-none"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      aria-label="Clear filter"
+                      className="cursor-pointer text-[var(--color-muted)]"
+                    >
+                      <X aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
-            </div>
-          ) : null}
 
-          <div className="max-h-[256px] overflow-y-auto p-1.5 space-y-0.5">
-            {filtered.length === 0 ? (
-              <div className="px-3 py-5 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
-                No matching option
-              </div>
-            ) : (
-              filtered.map((opt, idx) => {
-                const isSelected = opt.value === value;
-                const isHighlighted = idx === activeIdx;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={() => choose(opt.value)}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer"
-                    style={{
-                      background:
-                        isSelected || isHighlighted ? 'var(--color-paper-2)' : 'transparent',
-                    }}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      {opt.badge ? (
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[10px] font-semibold"
-                          style={{
-                            background: 'var(--color-cotton)',
-                            borderColor: 'var(--color-rule)',
-                            color: 'var(--color-ink)',
-                          }}
-                        >
-                          {opt.badge}
-                        </span>
-                      ) : null}
-                      <div className="min-w-0 flex-1">
-                        <div
-                          className="truncate text-[13px]"
-                          style={{
-                            color: 'var(--color-ink)',
-                            fontWeight: isSelected ? 600 : 500,
-                          }}
-                        >
-                          {opt.label}
-                        </div>
-                        {opt.sublabel ? (
-                          <div className="truncate text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
-                            {opt.sublabel}
+              <div className="max-h-64 overflow-y-auto">
+                {filtered.length === 0 ? (
+                  <div className="px-4 py-4 text-center text-xs text-[var(--color-muted)]">
+                    No matching option
+                  </div>
+                ) : (
+                  filtered.map((opt, idx) => {
+                    const isSelected = opt.value === value;
+                    const isHighlighted = idx === activeIdx;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onClick={() => choose(opt.value)}
+                        className={`flex w-full items-center justify-between gap-3 border-b border-[var(--color-rule)] px-4 py-3 text-left cursor-pointer last:border-b-0 ${
+                          isSelected || isHighlighted ? 'bg-[var(--color-paper-2)]' : 'bg-transparent'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm text-[var(--color-ink)]">
+                            {opt.label}
                           </div>
+                          {opt.sublabel ? (
+                            <div className="truncate text-xs text-[var(--color-muted)]">
+                              {opt.sublabel}
+                            </div>
+                          ) : null}
+                        </div>
+                        {isSelected ? (
+                          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-ink)]" />
                         ) : null}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      {opt.rightTag ? (
-                        <span
-                          className="text-[11px] font-medium"
-                          style={{ color: 'var(--color-muted)' }}
-                        >
-                          {opt.rightTag}
-                        </span>
-                      ) : null}
-                      {isSelected ? (
-                        <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink)' }} />
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>,
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>,
             document.body
           )
         : null}

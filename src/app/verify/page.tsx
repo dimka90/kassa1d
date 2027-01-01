@@ -1,13 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import {
-  CheckCircle2,
-  ExternalLink,
-  FileUp,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, FileUp } from 'lucide-react';
 
 interface VerifyResult {
   valid: boolean;
@@ -48,29 +42,27 @@ async function createSampleSealedReceipt(): Promise<string> {
 
 /**
  * Generates a valid canonical 699-byte NOIDOBJ3 sample opening hex in the browser
- * matching `noid_tx/src/experimental_object.rs` byte layout so judges can test
- * offline NOIDOBJ3 decoding immediately.
+ * matching `noid_tx/src/experimental_object.rs` byte layout.
  */
 function buildSampleNoidObj3Hex(): string {
   const buf = new Uint8Array(699);
   const view = new DataView(buf.buffer);
   const magic = 'NOIDOBJ3';
   for (let i = 0; i < 8; i++) buf[i] = magic.charCodeAt(i);
-  view.setUint16(8, 3, true); // ABI version 3
-  view.setBigUint64(522, 0n, true); // state0 = 0
-  view.setBigUint64(530, 0n, true); // state1 = 0
-  // Populate 4 non-zero 32-byte addresses (claimAuth, recoveryAuth, claimRecipient, recoveryRecipient)
+  view.setUint16(8, 3, true);
+  view.setBigUint64(522, 0n, true);
+  view.setBigUint64(530, 0n, true);
   for (let slot = 0; slot < 4; slot++) {
     const start = 538 + slot * 32;
     for (let j = 0; j < 32; j++) {
       buf[start + j] = (slot + 1) * 17 + j;
     }
   }
-  view.setBigUint64(666, 467280n, true); // deadline_height
-  view.setBigUint64(674, 1_000_000n, true); // max_fee_micronoid = 1 NOID
-  view.setBigUint64(682, 0n, true); // min_retained_micronoid = 0
-  view.setBigUint64(690, 5_000_000n, true); // max_payout_micronoid = 5 NOID
-  buf[698] = 0x02 | 0x08; // claim_can_close | recovery_can_close
+  view.setBigUint64(666, 467280n, true);
+  view.setBigUint64(674, 1_000_000n, true);
+  view.setBigUint64(682, 0n, true);
+  view.setBigUint64(690, 5_000_000n, true);
+  buf[698] = 0x02 | 0x08;
   return Array.from(buf)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -103,6 +95,16 @@ export default function VerifyPage() {
     }
   }
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q')?.trim();
+    if (q) {
+      setInput(q);
+      void runVerify(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function handleFileUpload(file: File | null) {
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
@@ -127,158 +129,138 @@ export default function VerifyPage() {
   }
 
   return (
-    <div className="kassa-container py-10">
-      <div className="max-w-3xl">
-        <h1 className="font-editorial text-4xl font-bold tracking-tight text-[var(--color-ink)]">
-          Offline O(1) Forever Receipt Verifier
-        </h1>
-        <p className="mt-2.5 text-sm leading-relaxed text-[var(--color-ink-2)]">
-          Verify a Kassa1d portable commerce receipt JSON, decode a canonical 699-byte Parano1d
-          ABI 3 <code className="font-mono">NOIDOBJ3</code> opening offline, upload a full contract
-          receipt file (up to 4 MB), or cross-check any 64-char Parano1d Mainnet txid live.
-        </p>
+    <div className="kassa-container audit-shell">
+      <div className="audit-head">
+        <div>
+          <h1>Offline O(1) receipt verifier.</h1>
+          <p className="lead mt-4 text-[var(--color-ink-2)]">
+            Decode 699-byte NOIDOBJ3 openings offline, inspect SHA-256 commerce receipts, or verify
+            any 64-character Mainnet txid live.
+          </p>
+        </div>
+
+        <dl className="metric-specimen">
+          <div className="metric-specimen-row">
+            <dt className="metric-specimen-label">Opening format</dt>
+            <dd className="metric-specimen-value">699-byte NOIDOBJ3</dd>
+          </div>
+          <div className="metric-specimen-row">
+            <dt className="metric-specimen-label">Upload limit</dt>
+            <dd className="metric-specimen-value metric-specimen-value--signal">4 MB cap</dd>
+          </div>
+        </dl>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <section className="kassa-card p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-sm font-bold text-[var(--color-ink)]">
-              Paste receipt JSON, NOIDOBJ3 hex, or Mainnet txid
+      <div className="audit-work-grid audit-work-grid--even">
+        <section className="specimen-frame space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-rule)] pb-3">
+            <label htmlFor="verify-payload" className="text-sm font-medium text-[var(--color-ink)]">
+              Receipt JSON, NOIDOBJ3 hex, or Mainnet txid
             </label>
-            <label className="kassa-btn-secondary !min-h-8 !px-3 !text-xs cursor-pointer">
-              <FileUp className="h-3.5 w-3.5" />
+            <label className="btn btn--quiet cursor-pointer">
+              <FileUp aria-hidden="true" className="h-4 w-4" />
               Upload .receipt / .json
               <input
                 type="file"
                 accept=".json,.receipt,.hex,.txt"
-                className="hidden"
+                className="visually-hidden"
                 onChange={(e) => handleFileUpload(e.target.files?.[0] || null)}
               />
             </label>
           </div>
 
           <textarea
+            id="verify-payload"
+            name="payload"
             rows={11}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder='Paste a 64-char Parano1d txid, a 699-byte NOIDOBJ3 hex opening, or a Kassa1d {"schema":"kassa1d-receipt-v1",...} receipt...'
-            className="kassa-input mt-3 font-mono text-xs leading-relaxed"
+            placeholder='Paste a 64-character Parano1d txid, a 699-byte NOIDOBJ3 hex opening, or a Kassa1d {"schema":"kassa1d-receipt-v1",…} receipt'
+            className="kassa-input font-mono text-xs"
           />
 
-          <div className="mt-4 flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => runVerify()}
               disabled={verifying || !input.trim()}
-              className="kassa-btn-primary"
+              className="btn btn--primary"
             >
-              <ShieldCheck className="h-4 w-4" />
-              {verifying ? 'Verifying...' : 'Verify Proof'}
+              {verifying ? 'Verifying…' : 'Verify proof'}
             </button>
 
-            <button
-              type="button"
-              onClick={loadSampleReceipt}
-              className="kassa-btn-secondary !text-xs"
-            >
-              Test Sample Sealed Receipt
+            <button type="button" onClick={loadSampleReceipt} className="btn btn--quiet">
+              Sample sealed receipt
             </button>
 
-            <button
-              type="button"
-              onClick={loadSampleOpening}
-              className="kassa-btn-secondary !text-xs"
-            >
-              Test 699-Byte NOIDOBJ3 Opening
+            <button type="button" onClick={loadSampleOpening} className="btn btn--quiet">
+              Sample 699-byte NOIDOBJ3
             </button>
           </div>
 
-          <p className="mt-3 text-xs text-[var(--color-muted)]">
-            Try editing a single digit inside the sample sealed receipt and re-verifying to see
-            instant cryptographic tamper rejection.
+          <p className="helper-slot">
+            Edit any character inside a sealed receipt and re-verify to test instant tamper
+            rejection.
           </p>
 
-          {error ? (
-            <div className="mt-4 rounded border border-[var(--color-error)] bg-[var(--color-error-soft)] p-3 text-xs text-[var(--color-error)]">
-              {error}
-            </div>
-          ) : null}
+          {error ? <div className="specimen-alert-error">{error}</div> : null}
         </section>
 
-        <section className="kassa-card p-6">
-          <h2 className="text-sm font-bold text-[var(--color-ink)]">Verification verdict</h2>
+        <section className="specimen-frame space-y-5">
+          <div className="border-b border-[var(--color-rule)] pb-3">
+            <h2>Verification verdict</h2>
+          </div>
 
           {result ? (
-            <div className="mt-4">
+            <div className="space-y-4">
               <div
-                className={`flex items-start gap-3 rounded border p-4 ${
+                className={
                   result.valid
-                    ? 'border-[var(--color-accent-border)] bg-[var(--color-accent-soft)]'
+                    ? 'specimen-alert-success'
                     : result.verificationScope === 'structural-integrity-only'
-                      ? 'border-[#e3b978] bg-[var(--color-warn-soft)]'
-                      : 'border-[var(--color-error)] bg-[var(--color-error-soft)]'
-                }`}
+                      ? 'specimen-alert-warn'
+                      : 'specimen-alert-error'
+                }
               >
-                {result.valid ? (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-accent)]" />
-                ) : (
-                  <ShieldAlert
-                    className={`mt-0.5 h-5 w-5 shrink-0 ${
-                      result.verificationScope === 'structural-integrity-only'
-                        ? 'text-[var(--color-warn)]'
-                        : 'text-[var(--color-error)]'
-                    }`}
-                  />
-                )}
-                <div className="min-w-0">
-                  <p
-                    className={`text-sm font-bold ${
-                      result.valid
-                        ? 'text-[var(--color-accent)]'
-                        : result.verificationScope === 'structural-integrity-only'
-                          ? 'text-[var(--color-warn)]'
-                          : 'text-[var(--color-error)]'
-                    }`}
-                  >
-                    {result.valid
-                      ? 'Verified'
-                      : result.verificationScope === 'structural-integrity-only'
-                        ? 'Integrity Intact (Unconfirmed on Mainnet)'
-                        : 'Rejected / Unverified'}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink)]">
-                    {result.summary}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[11px] text-[var(--color-muted)]">
-                    Kind: {result.kind} | Scope: {result.verificationScope}
-                  </p>
-                </div>
+                <p className="font-medium">
+                  {result.valid
+                    ? 'Verified'
+                    : result.verificationScope === 'structural-integrity-only'
+                      ? 'Integrity intact (unconfirmed on Mainnet)'
+                      : 'Rejected or unverified'}
+                </p>
+                <p className="mt-1 text-sm text-[var(--color-ink)]">{result.summary}</p>
+                <p className="mt-2 font-mono text-xs text-[var(--color-muted)]">
+                  Kind: {result.kind} | Scope: {result.verificationScope}
+                </p>
               </div>
 
               {result.explorerUrl ? (
-                <a
-                  href={result.explorerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--color-accent)] underline underline-offset-4"
-                >
-                  Inspect transaction on NoidExplorer
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <p>
+                  <a
+                    href={result.explorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-ink)]"
+                  >
+                    Inspect transaction on NoidExplorer
+                    <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                  </a>
+                </p>
               ) : null}
 
-              <pre className="mt-4 max-h-[380px] overflow-auto rounded bg-[var(--color-ink)] p-4 font-mono text-xs leading-relaxed text-[var(--color-paper)]">
+              <pre className="specimen-code max-h-[380px]">
                 {JSON.stringify(result.details, null, 2)}
               </pre>
             </div>
           ) : (
-            <div className="mt-8 rounded border border-dashed border-[var(--color-rule-2)] bg-[var(--color-paper-hi)] p-8 text-center">
-              <p className="text-sm font-semibold text-[var(--color-ink)]">
-                Waiting for proof payload
+            <div className="specimen-well py-12 text-center">
+              <p className="font-editorial text-2xl text-[var(--color-ink)]">
+                Waiting for proof payload.
               </p>
-              <p className="mt-1.5 text-xs text-[var(--color-muted)]">
-                Load one of the test proofs on the left or paste any Parano1d Mainnet transaction ID
-                or NOIDOBJ3 opening hex.
+              <p className="mt-2 text-sm text-[var(--color-muted)]">
+                Load either sample proof on the left, upload a receipt file, or paste a Mainnet
+                transaction hash.
               </p>
             </div>
           )}
