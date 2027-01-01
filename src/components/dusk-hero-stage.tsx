@@ -27,11 +27,10 @@ export function DuskHeroStage({
   return (
     <section className="hero-stage" data-paused={paused ? 'true' : 'false'}>
       <div className="kassa-container">
-        {/* Centered Monumental Headline with Electric Mint Highlight Band */}
+        {/* Centered Two-Line Display Headline */}
         <h1 className="hero-headline">
           <span>Proof-native commerce</span>
-          <span className="hero-highlight-band">and settlement</span>
-          <span>on Parano1d</span>
+          <span className="hero-accent-line">on Parano1d</span>
         </h1>
 
         <p className="lead mx-auto mt-6 max-w-2xl text-[var(--color-ink-2)]">

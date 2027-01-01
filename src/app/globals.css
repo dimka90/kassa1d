@@ -1,5 +1,5 @@
 /* Hallmark · shape: Showcase · genre: modern-minimal · theme: Custom Royal Indigo (by request) · redesign: full
- * hero: Stage · nav: floating pill · footer: colophon · imagery: photographs and the product · signature: royal indigo highlight band, halftone device stage with floating toasts and holographic verification pass on crisp cool porcelain
+ * hero: Stage · nav: floating pill · footer: colophon · imagery: photographs and the product · signature: two-line display headline with indigo accent line, halftone device stage with floating toasts and holographic verification pass on crisp cool porcelain
  * axes: light/grotesk-sans/chromatic-indigo · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, enforced cool porcelain surfaces, royal indigo brand field with crisp white text, single primary button recipe, and 4px spacing tokens */
 @import "tailwindcss";
@@ -295,7 +295,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-3xs);
   max-width: 920px;
   margin-inline: auto;
   font-size: var(--text-display);
@@ -305,12 +305,8 @@
   color: var(--color-ink);
 }
 
-.hero-highlight-band {
-  display: inline-block;
-  padding: var(--space-2xs) var(--space-lg) var(--space-xs);
-  border-radius: var(--radius-inner);
-  background: var(--color-field);
-  color: var(--color-field-ink);
+.hero-accent-line {
+  color: var(--color-accent);
 }
 
 .hero-device-stage {
