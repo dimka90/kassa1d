@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { BRAND } from '@/config/brand';
 import { KassaLogo } from './kassa-logo';
@@ -43,9 +43,8 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" className="btn btn--nav hidden sm:inline-flex">
-            <span>Launch Store</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          <Link href="/dashboard" className="btn btn--primary btn--nav hidden sm:inline-flex">
+            Launch Store
           </Link>
 
           <button

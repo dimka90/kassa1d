@@ -173,16 +173,7 @@
 
 .btn--nav {
   min-height: 44px;
-  padding: 0 var(--space-md);
-  gap: var(--space-xs);
-  background: transparent;
-  color: var(--color-ink);
-  border-color: var(--color-rule-2);
-}
-
-.btn--nav:hover {
-  background: var(--color-paper-2);
-  border-color: var(--color-ink);
+  padding: 0 var(--space-lg);
 }
 
 .btn--secondary {
