@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
+import { AuthGate } from '@/components/auth-gate';
+import { useKassaAuth } from '@/components/kassa-auth-provider';
 import type {
   PruvCompileResult,
   PruvTemplateId,
@@ -22,11 +24,12 @@ function defaultsForTemplate(tpl: PruvTemplateMeta): Record<string, string> {
   return out;
 }
 
-export function EscrowStudioClient({
+function EscrowStudioInner({
   initialTemplates,
   initialResult,
   initialTipHeight,
 }: EscrowStudioClientProps) {
+  const { account } = useKassaAuth();
   const [selectedId, setSelectedId] = useState<PruvTemplateId>(
     initialResult?.templateId || 'kassa_escrow'
   );
@@ -38,6 +41,16 @@ export function EscrowStudioClient({
   const [error, setError] = useState('');
   const [result, setResult] = useState<PruvCompileResult | null>(initialResult);
   const [viewTab, setViewTab] = useState<'source' | 'compiled' | 'smt2' | 'cli'>('source');
+
+  useEffect(() => {
+    if (!account?.walletAddress) return;
+    setParamValues((prev) => {
+      if ('merchant' in prev) {
+        return { ...prev, merchant: account.walletAddress };
+      }
+      return prev;
+    });
+  }, [account?.walletAddress, selectedId]);
 
   const activeTemplate = initialTemplates.find((t) => t.id === selectedId) || null;
 
@@ -344,5 +357,16 @@ export function EscrowStudioClient({
         </div>
       ) : null}
     </div>
+  );
+}
+
+export function EscrowStudioClient(props: EscrowStudioClientProps) {
+  return (
+    <AuthGate
+      title="Sign in to create verified escrow rules"
+      description="Continue with Google or an email code. Your Kassa1d wallet address is pre-filled automatically for delivery escrow, prepaid passes, and milestone payouts."
+    >
+      <EscrowStudioInner {...props} />
+    </AuthGate>
   );
 }

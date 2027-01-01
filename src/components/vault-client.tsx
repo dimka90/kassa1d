@@ -1,23 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { AuthGate } from '@/components/auth-gate';
+import { useKassaAuth } from '@/components/kassa-auth-provider';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import type { Parano1dXVaultLookup } from '@/lib/parano1dx-vault';
 
 const REFERENCE_AUTHORITY = '0xf8c6160b8ab3dd4b75be94ee80237e5807d2e2241127de452c7c69513da5d7d7';
-const MERCHANT_O1_SAMPLE = 'o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hlntqsp58zj';
 
 interface VaultClientProps {
   initialVault: Parano1dXVaultLookup | null;
 }
 
-export function VaultClient({ initialVault }: VaultClientProps) {
+function VaultClientInner({ initialVault }: VaultClientProps) {
+  const { account } = useKassaAuth();
   const [authority, setAuthority] = useState(REFERENCE_AUTHORITY);
   const [index, setIndex] = useState('0');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [vault, setVault] = useState<Parano1dXVaultLookup | null>(initialVault);
+
+  useEffect(() => {
+    if (!account?.walletAddress) return;
+    setAuthority(account.walletAddress);
+    void runLookup(account.walletAddress, '0');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.walletAddress]);
 
   async function runLookup(targetAuth?: string, targetIdx?: string) {
     const authVal = (targetAuth ?? authority).trim();
@@ -136,13 +145,14 @@ export function VaultClient({ initialVault }: VaultClientProps) {
             <button
               type="button"
               onClick={() => {
-                setAuthority(MERCHANT_O1_SAMPLE);
+                if (!account?.walletAddress) return;
+                setAuthority(account.walletAddress);
                 setIndex('0');
-                runLookup(MERCHANT_O1_SAMPLE, '0');
+                runLookup(account.walletAddress, '0');
               }}
               className="btn btn--quiet"
             >
-              Kola Studio o1…
+              My Kassa1d wallet
             </button>
           </div>
 
@@ -270,5 +280,16 @@ export function VaultClient({ initialVault }: VaultClientProps) {
         </section>
       </div>
     </div>
+  );
+}
+
+export function VaultClient(props: VaultClientProps) {
+  return (
+    <AuthGate
+      title="Sign in to open your post-quantum vault"
+      description="Continue with Google or an email code to derive a Base Sepolia vault directly from the Parano1d wallet created for your account."
+    >
+      <VaultClientInner {...props} />
+    </AuthGate>
   );
 }

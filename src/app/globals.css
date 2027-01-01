@@ -826,6 +826,26 @@ textarea.kassa-input {
   padding: var(--space-lg);
 }
 
+.kassa-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  justify-content: flex-end;
+  background: var(--color-scrim);
+}
+
+.kassa-drawer-panel {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-card);
+  color: var(--color-ink);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-card);
+}
+
 @media (max-width: 64rem) {
   .hero-float-toast {
     display: none;

@@ -265,7 +265,7 @@ export async function createCrossChainToNoidQuote(params: {
 
   if (!params.dry && !hasTreasury) {
     throw new Error(
-      'Set KASSA1D_SOLVER_BASE_USDC_ADDRESS to your Base USDC settlement wallet to mint live Mainnet 1Click deposit addresses. Use "Get Live 1Click Quote" to test real signed Mainnet routes immediately.'
+      'Live deposit addresses are not enabled on this preview server yet. You can still check live rates for all 39 chains right now.'
     );
   }
 
@@ -421,8 +421,8 @@ export async function createCrossChainToNoidQuote(params: {
           oneClickLiveQuote: true,
           oneClickSignature: dryData.signature,
           note: hasTreasury
-            ? 'Live Ed25519-signed 1Click Mainnet quote. Add your origin refund address to mint the deposit address.'
-            : 'Live Ed25519-signed 1Click Mainnet quote. Set KASSA1D_SOLVER_BASE_USDC_ADDRESS in deployment env to mint live deposit addresses.',
+            ? 'Live rate confirmed. Enter your refund address to generate your deposit address.'
+            : 'Live rate confirmed. Instant deposit addresses activate once the settlement treasury is connected on this server.',
         };
       }
     } catch {
@@ -447,8 +447,8 @@ export async function createCrossChainToNoidQuote(params: {
     solverTreasuryConfigured: hasTreasury,
     oneClickLiveQuote: false,
     note: hasTreasury
-      ? 'Enter your origin-chain refund address to generate a live 1Click deposit address.'
-      : 'Live 1Click token price + NoidExplorer NOID/USD quote. Set KASSA1D_SOLVER_BASE_USDC_ADDRESS to mint live Mainnet deposit addresses.',
+      ? 'Enter your refund address to generate your deposit address.'
+      : 'Live exchange rate confirmed. Instant deposit addresses activate once the settlement treasury is connected on this server.',
   };
 }
 

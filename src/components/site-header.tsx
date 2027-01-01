@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Menu, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
+import { useKassaAuth } from '@/components/kassa-auth-provider';
 import { BRAND } from '@/config/brand';
+import { shortParano1dAddress } from '@/lib/parano1d-bech32';
 import { KassaLogo } from './kassa-logo';
 
 const NAV_ITEMS = [
@@ -17,6 +19,7 @@ const NAV_ITEMS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { authenticated, account, signIn, setWalletDrawerOpen } = useKassaAuth();
 
   return (
     <header className="kassa-header-wrap">
@@ -43,9 +46,24 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" className="btn btn--primary btn--nav hidden sm:inline-flex">
-            Launch Store
-          </Link>
+          {authenticated && account ? (
+            <button
+              type="button"
+              onClick={() => setWalletDrawerOpen(true)}
+              className="btn btn--primary btn--nav hidden sm:inline-flex"
+            >
+              <Wallet className="h-4 w-4" aria-hidden="true" />
+              <span>{shortParano1dAddress(account.walletAddress, 4)}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={signIn}
+              className="btn btn--primary btn--nav hidden sm:inline-flex"
+            >
+              Sign in
+            </button>
+          )}
 
           <button
             type="button"
@@ -68,8 +86,8 @@ export function SiteHeader() {
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {[
               ...NAV_ITEMS,
+              { href: '/dashboard', label: 'Merchant Dashboard' },
               { href: '/store/kola-studio', label: 'Demo Storefront' },
-              { href: '/dashboard', label: 'Launch Store' },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -80,6 +98,32 @@ export function SiteHeader() {
                 {item.label}
               </Link>
             ))}
+            <div className="mt-2 border-t border-[var(--color-rule)] pt-2">
+              {authenticated && account ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setWalletDrawerOpen(true);
+                  }}
+                  className="btn btn--primary w-full"
+                >
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                  My wallet ({shortParano1dAddress(account.walletAddress, 4)})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    signIn();
+                  }}
+                  className="btn btn--primary w-full"
+                >
+                  Sign in with Email or Google
+                </button>
+              )}
+            </div>
           </nav>
         </div>
       ) : null}

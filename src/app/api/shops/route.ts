@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getActiveChainAdapter } from '@/lib/chain-adapter';
+import { verifyPrivyRequest } from '@/lib/privy-auth';
 import { getPruvTemplate, type PruvTemplateId } from '@/lib/pruv-contracts';
 import { checkApiRateLimit } from '@/lib/rate-limit';
 import { mutateKitDb, readKitDb, type KitProduct, type KitShop } from '@/lib/store';
@@ -41,7 +42,9 @@ function sanitizeProducts(raw: unknown, defaultAsset: string): KitProduct[] {
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get('slug')?.trim();
+  const mine = req.nextUrl.searchParams.get('mine') === '1';
   const db = readKitDb();
+
   if (slug) {
     const shop = db.shops.find((s) => s.slug === slug);
     if (!shop) {
@@ -49,6 +52,19 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ ok: true, shop });
   }
+
+  if (mine) {
+    const session = await verifyPrivyRequest(req);
+    if (!session) {
+      return NextResponse.json({ ok: false, error: 'Sign in required.' }, { status: 401 });
+    }
+    const mineShops = db.shops.filter((s) => s.ownerUserId === session.userId);
+    return NextResponse.json(
+      { ok: true, shops: mineShops },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   return NextResponse.json({ ok: true, shops: db.shops });
 }
 
@@ -60,21 +76,40 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const session = await verifyPrivyRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, error: 'Please sign in before launching a storefront.' },
+      { status: 401 }
+    );
+  }
+
+  const dbSnapshot = readKitDb();
+  const userAccount = dbSnapshot.users[session.userId];
+  if (!userAccount?.walletAddress) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: 'Your Kassa1d wallet is still initializing. Refresh and try again.',
+      },
+      { status: 409 }
+    );
+  }
+
   try {
     const body = (await req.json()) as Partial<KitShop>;
     const adapter = getActiveChainAdapter();
     const name = String(body.name || '').trim().slice(0, 80);
-    const payoutAddress = String(body.payoutAddress || '').trim().toLowerCase();
+
+    // Default automatically to the user's auto-created Parano1d wallet address
+    const payoutAddress = userAccount.walletAddress;
 
     if (name.length < 2) {
       return NextResponse.json({ ok: false, error: 'Shop name is required.' }, { status: 400 });
     }
     if (!adapter.validateAddress(payoutAddress)) {
       return NextResponse.json(
-        {
-          ok: false,
-          error: 'Valid canonical Parano1d o1... bech32m payout address is required.',
-        },
+        { ok: false, error: 'Your account wallet address is invalid.' },
         { status: 400 }
       );
     }
@@ -104,6 +139,7 @@ export async function POST(req: NextRequest) {
         category: String(body.category || 'Commerce').trim().slice(0, 48),
         city: String(body.city || 'Global').trim().slice(0, 48),
         payoutAddress,
+        ownerUserId: session.userId,
         verified: false,
         escrowEnabled: body.escrowEnabled !== false,
         defaultEscrowTemplate,
@@ -118,7 +154,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Could not create shop.' },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

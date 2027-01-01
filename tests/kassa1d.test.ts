@@ -16,6 +16,9 @@ import {
 import { toMinorUnits, validateOriginRefundAddress } from '../src/lib/multichain-39.ts';
 import { compileAndVerifyPruvContract, PRUV_TEMPLATES } from '../src/lib/pruv-contracts.ts';
 import { parano1dChainAdapter } from '../src/lib/chain-adapter.ts';
+import { deriveParano1dAddressFromMasterSecret } from '../src/lib/parano1d-poseidon2b.ts';
+import { isDisposableEmail } from '../src/lib/abuse-guards.ts';
+import { sealMasterSecretForUser, unsealMasterSecretForUser } from '../src/lib/privy-auth.ts';
 
 test('Parano1d bech32m validates canonical mainnet addresses and rejects invalid forms', () => {
   const mainnetAddr = 'o1sk6hjgwlwpmcakadasu5g7dwqcmdzvk74h687dc26ec6zd204teswyr5zm';
@@ -168,4 +171,36 @@ test('All 3 Kassa1d Pruv ABI 3 contracts compile, enforce height bounds, and ver
       per_visit_cap: '2000000',
     })
   );
+});
+
+test('Poseidon2b address derivation matches official Parano1d wallet.wasm golden vectors', () => {
+  const allThree = new Uint8Array(32).fill(3);
+  const seq = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+
+  assert.equal(
+    deriveParano1dAddressFromMasterSecret(allThree, 0),
+    'o1fwkps24hna39v30lpg3jucwkdppn9emhhrfmr08xks9u505xk2hqj4v7p8'
+  );
+  assert.equal(
+    deriveParano1dAddressFromMasterSecret(allThree, 1),
+    'o1xvrzxudlwjp94rq5dtrga0k2aj6d4h646huu4kl4ju7yk6xu5pjs67hhc5'
+  );
+  assert.equal(
+    deriveParano1dAddressFromMasterSecret(seq, 0),
+    'o1wrznmh6td3mgg9mu0a3kkxxn2lnfu827uykrnpaa90mex8su9zcs5sjxrk'
+  );
+});
+
+test('User wallet master secret sealing binds AAD strictly to the owning Privy user ID', () => {
+  const secret = Uint8Array.from({ length: 32 }, (_, i) => (i * 7 + 11) & 0xff);
+  const sealed = sealMasterSecretForUser(secret, 'did:privy:user-alpha');
+  const recovered = unsealMasterSecretForUser(sealed, 'did:privy:user-alpha');
+  assert.deepEqual(recovered, secret);
+  assert.throws(() => unsealMasterSecretForUser(sealed, 'did:privy:user-other'));
+});
+
+test('Disposable email guard blocks temporary mail domains and allows regular addresses', () => {
+  assert.equal(isDisposableEmail('tester@mailinator.com'), true);
+  assert.equal(isDisposableEmail('anon@yopmail.com'), true);
+  assert.equal(isDisposableEmail('founder@gmail.com'), false);
 });

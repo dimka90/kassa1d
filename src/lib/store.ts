@@ -1,7 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { SealedMasterSecret } from './privy-auth';
 import type { PortableCommerceReceipt } from './receipt-verifier';
 import type { PruvTemplateId } from './pruv-contracts';
+
+export interface KitUserAccount {
+  userId: string;
+  email?: string;
+  walletAddress: string;
+  walletSource: 'auto-created' | 'imported';
+  sealedMasterSecret: SealedMasterSecret;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface KitProduct {
   id: string;
@@ -19,6 +30,7 @@ export interface KitShop {
   category: string;
   city: string;
   payoutAddress: string;
+  ownerUserId?: string;
   verified: boolean;
   escrowEnabled: boolean;
   defaultEscrowTemplate: PruvTemplateId;
@@ -56,6 +68,7 @@ export interface TrackedPruvInstance {
 }
 
 export interface KitDb {
+  users: Record<string, KitUserAccount>;
   shops: KitShop[];
   orders: KitOrder[];
   pruvInstances: TrackedPruvInstance[];
@@ -71,6 +84,7 @@ const SEED_MERCHANT_KOLA = 'o188y5s8a4xlnj9ur2vpyk6umptamcuzw9lw8vvyqpsamkag4hln
 const SEED_MERCHANT_NODE = 'o1sk6hjgwlwpmcakadasu5g7dwqcmdzvk74h687dc26ec6zd204teswyr5zm';
 
 const SEED_DB: KitDb = {
+  users: {},
   shops: [
     {
       slug: 'kola-studio',
@@ -163,6 +177,7 @@ export function readKitDb(): KitDb {
     const raw = fs.readFileSync(DB_PATH, 'utf8');
     const parsed = JSON.parse(raw) as Partial<KitDb>;
     return {
+      users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
       shops: Array.isArray(parsed.shops) && parsed.shops.length > 0 ? parsed.shops : SEED_DB.shops,
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       pruvInstances: Array.isArray(parsed.pruvInstances) ? parsed.pruvInstances : [],

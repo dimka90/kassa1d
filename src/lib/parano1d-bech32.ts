@@ -157,10 +157,17 @@ export function formatNoidFromMicronoid(micronoid: bigint | number | string): st
   return frac ? `${prefix}${whole.toString()}.${frac}` : `${prefix}${whole.toString()}`;
 }
 
-export function formatCleanNumber(amount: number, maxDecimals = 4): string {
-  if (!Number.isFinite(amount) || amount === 0) return '0';
-  const fixed = amount.toFixed(maxDecimals);
+export function formatCleanNumber(amount: number | string, maxDecimals = 4): string {
+  const num = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(num) || num === 0) return '0';
+  const fixed = num.toFixed(maxDecimals);
   return fixed.replace(/\.?0+$/, '');
+}
+
+export function shortParano1dAddress(address: string, edge = 6): string {
+  const clean = String(address || '').trim();
+  if (clean.length <= edge * 2 + 3) return clean;
+  return `${clean.slice(0, edge + 2)}...${clean.slice(-edge)}`;
 }
 
 export function parseNoidToMicronoid(noidInput: string | number): bigint {

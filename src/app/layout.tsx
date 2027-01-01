@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Geist_Mono, Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { KassaAuthProvider } from '@/components/kassa-auth-provider';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { WalletDrawer } from '@/components/wallet-drawer';
 import { BRAND } from '@/config/brand';
 import './globals.css';
 
@@ -38,14 +40,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${plusJakarta.variable} ${inter.variable} ${geistMono.variable}`}
     >
       <body className="min-h-screen flex flex-col">
-        <a className="skip" href="#main">
-          Skip to content
-        </a>
-        <SiteHeader />
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        <KassaAuthProvider>
+          <a className="skip" href="#main">
+            Skip to content
+          </a>
+          <SiteHeader />
+          <main id="main" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+          <WalletDrawer />
+        </KassaAuthProvider>
       </body>
     </html>
   );
