@@ -125,6 +125,8 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  padding-inline: var(--space-xs);
+  border-radius: var(--radius-pill);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-ink-2);
