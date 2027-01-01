@@ -1,7 +1,7 @@
-/* Hallmark · shape: Showcase · genre: modern-minimal · theme: Custom Daylight Mint (by request) · redesign: full
- * hero: Stage · nav: floating pill · footer: colophon · imagery: photographs and the product · signature: electric mint highlight band, device stage with floating toasts and holographic verification pass on bright alabaster
+/* Hallmark · shape: Showcase · genre: modern-minimal · theme: Custom Daylight Emerald (by request) · redesign: full
+ * hero: Stage · nav: floating pill · footer: colophon · imagery: photographs and the product · signature: deep emerald jewel highlight band, device stage with floating toasts and holographic verification pass on crisp alabaster
  * axes: light/grotesk-sans/chromatic-green · posture: committed · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, enforced bright alabaster surfaces, single primary button recipe, and crisp 4px spacing tokens */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, enforced crisp alabaster surfaces, deep emerald jewel field with white text, single primary button recipe, and 4px spacing tokens */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
@@ -330,6 +330,7 @@
   background-color: var(--color-field);
   background-image: radial-gradient(var(--color-dot-mint) 1.25px, transparent 1.25px);
   background-size: 14px 14px;
+  color: var(--color-field-ink);
   box-shadow: var(--shadow-stage);
 }
 
@@ -524,6 +525,7 @@
   background-color: var(--color-field);
   background-image: radial-gradient(var(--color-dot-mint) 1.25px, transparent 1.25px);
   background-size: 14px 14px;
+  color: var(--color-field-ink);
   min-height: 416px;
   display: flex;
   align-items: flex-end;
@@ -710,7 +712,7 @@ textarea.kassa-input {
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--color-accent);
+  background: var(--color-device-accent);
   animation: livePulseDot 2.8s var(--ease-in-out) infinite;
   flex-shrink: 0;
 }

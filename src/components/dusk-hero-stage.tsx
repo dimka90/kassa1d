@@ -67,7 +67,7 @@ export function DuskHeroStage({
 
           <div className="hero-float-toast hero-float-toast--ml">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-chain-sol)] text-xs font-bold text-[var(--color-accent-ink)]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-chain-sol)] text-xs font-bold text-[var(--color-light)]"
               aria-hidden="true"
             >
               S
@@ -113,7 +113,7 @@ export function DuskHeroStage({
                       : 'Parano1d Mainnet'}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-device-2)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-device-2)] px-2.5 py-1 text-xs font-semibold text-[var(--color-device-accent)]">
                   <span className="live-dot" aria-hidden="true" />
                   Live
                 </span>
@@ -124,7 +124,7 @@ export function DuskHeroStage({
                 <p className="font-mono-fig mt-1 text-3xl font-bold tracking-tight text-[var(--color-device-ink)]">
                   {sampleBalanceNoid.toLocaleString()} NOID
                 </p>
-                <p className="font-mono-fig mt-1 text-xs text-[var(--color-accent)]">
+                <p className="font-mono-fig mt-1 text-xs text-[var(--color-device-accent)]">
                   {sampleBalanceUsd} USD · {tokenCount} tokens routed
                 </p>
               </div>
@@ -173,13 +173,13 @@ export function DuskHeroStage({
                       <p className="text-xs text-[var(--color-device-muted)]">Ceramic Pour-Over</p>
                     </div>
                   </div>
-                  <span className="font-mono-fig text-xs font-semibold text-[var(--color-accent)]">
+                  <span className="font-mono-fig text-xs font-semibold text-[var(--color-device-accent)]">
                     +48 NOID
                   </span>
                 </div>
                 <div className="hero-phone-card flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-chain-sol)] text-xs font-bold text-[var(--color-accent-ink)]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-chain-sol)] text-xs font-bold text-[var(--color-light)]">
                       S
                     </span>
                     <div>
@@ -187,7 +187,7 @@ export function DuskHeroStage({
                       <p className="text-xs text-[var(--color-device-muted)]">10-Visit Club Pass</p>
                     </div>
                   </div>
-                  <span className="font-mono-fig text-xs font-semibold text-[var(--color-accent)]">
+                  <span className="font-mono-fig text-xs font-semibold text-[var(--color-device-accent)]">
                     +50 NOID
                   </span>
                 </div>

@@ -30,7 +30,7 @@ const MARQUEE_RAILS = [
 
 const FLOW_CHAINS = [
   { name: 'Base', ticker: 'USDC', bgVar: 'var(--color-chain-base)', fgVar: 'var(--color-light)', letter: 'B' },
-  { name: 'Solana', ticker: 'SOL / USDC', bgVar: 'var(--color-chain-sol)', fgVar: 'var(--color-accent-ink)', letter: 'S' },
+  { name: 'Solana', ticker: 'SOL / USDC', bgVar: 'var(--color-chain-sol)', fgVar: 'var(--color-light)', letter: 'S' },
   { name: 'Ethereum', ticker: 'ETH / USDT', bgVar: 'var(--color-chain-eth)', fgVar: 'var(--color-light)', letter: 'E' },
   { name: 'Bitcoin', ticker: 'BTC', bgVar: 'var(--color-chain-btc)', fgVar: 'var(--color-ink)', letter: 'B' },
   { name: 'Arbitrum', ticker: 'USDC', bgVar: 'var(--color-chain-arb)', fgVar: 'var(--color-ink)', letter: 'A' },
@@ -191,9 +191,9 @@ export default async function HomePage() {
               <div className="mint-stage-wallet">
                 <p className="text-xs text-[var(--color-device-muted)]">Merchant treasury balance</p>
                 <p className="font-mono-fig mt-1.5 text-4xl font-bold tracking-tight text-[var(--color-device-ink)]">
-                  2,480 <span className="text-base text-[var(--color-accent)]">NOID</span>
+                  2,480 <span className="text-base text-[var(--color-device-accent)]">NOID</span>
                 </p>
-                <p className="font-mono-fig mt-1 text-xs text-[var(--color-accent)]">
+                <p className="font-mono-fig mt-1 text-xs text-[var(--color-device-accent)]">
                   {noidUsd > 0
                     ? `Live rate $${noidUsd.toFixed(4)} · About $${(2480 * noidUsd).toFixed(2)} USD`
                     : 'Synced live on Parano1d Mainnet'}
@@ -294,12 +294,14 @@ export default async function HomePage() {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold">Cross-chain onboarding</span>
+            <span className="text-xs font-semibold text-[var(--color-field-muted)]">
+              Cross-chain onboarding
+            </span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {chainCount} chains
               </p>
-              <p className="mt-2 text-sm font-medium">
+              <p className="mt-2 text-sm text-[var(--color-field-muted)]">
                 {tokenCount} live assets via Ed25519-signed 1Click Mainnet routing with fail-closed
                 refunds.
               </p>
@@ -307,24 +309,28 @@ export default async function HomePage() {
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold">Live Parano1d Mainnet sync</span>
+            <span className="text-xs font-semibold text-[var(--color-field-muted)]">
+              Live Parano1d Mainnet sync
+            </span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {currentHeight > 0 ? `#${currentHeight.toLocaleString()}` : 'Live'}
               </p>
-              <p className="mt-2 text-sm font-medium">
+              <p className="mt-2 text-sm text-[var(--color-field-muted)]">
                 Real-time NoidExplorer state sync preserving lossless 64-bit creation_id UTXOs.
               </p>
             </div>
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold">Formal verification</span>
+            <span className="text-xs font-semibold text-[var(--color-field-muted)]">
+              Formal verification
+            </span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 {PRUV_TEMPLATES.length} Z3 proofs
               </p>
-              <p className="mt-2 text-sm font-medium">
+              <p className="mt-2 text-sm text-[var(--color-field-muted)]">
                 Delivery escrow, capped prepaid passes, and milestone payouts verified sat and unsat
                 inside 16 ABI 3 ops.
               </p>
@@ -332,12 +338,14 @@ export default async function HomePage() {
           </div>
 
           <div className="mint-bento-card">
-            <span className="text-xs font-semibold">Offline O(1) verification</span>
+            <span className="text-xs font-semibold text-[var(--color-field-muted)]">
+              Offline O(1) verification
+            </span>
             <div className="mt-8">
               <p className="font-mono-fig text-5xl font-bold tracking-tight sm:text-6xl">
                 699 bytes
               </p>
-              <p className="mt-2 text-sm font-medium">
+              <p className="mt-2 text-sm text-[var(--color-field-muted)]">
                 Canonical NOIDOBJ3 openings and 17,713-byte Base Sepolia FRI VVerifier integration.
               </p>
             </div>
