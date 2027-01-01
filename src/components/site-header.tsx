@@ -20,6 +20,10 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { authenticated, account, signIn, setWalletDrawerOpen } = useKassaAuth();
+  const navItems =
+    authenticated && account
+      ? [{ href: '/dashboard', label: 'Dashboard' }, ...NAV_ITEMS]
+      : NAV_ITEMS;
 
   return (
     <header className="kassa-header-wrap">
@@ -30,7 +34,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="kassa-nav" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname === item.href;
             return (
               <Link

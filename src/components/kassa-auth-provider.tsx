@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
 import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '@/lib/abuse-guards';
 
@@ -55,6 +56,8 @@ function getPrivyEmail(user: ReturnType<typeof usePrivy>['user']): string | null
 }
 
 function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { ready, authenticated, user, logout, getAccessToken } = usePrivy();
   const [account, setAccount] = useState<KassaAccount | null>(null);
   const [provisioning, setProvisioning] = useState(false);
@@ -63,6 +66,21 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
   const lastProvisionedSubRef = useRef<string | null>(null);
 
   const { login } = useLogin({
+    onComplete: () => {
+      try {
+        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
+        if (target) {
+          sessionStorage.removeItem('kassa1d.postLoginRedirect');
+          router.push(target);
+          return;
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+      if (pathname === '/') {
+        router.push('/dashboard');
+      }
+    },
     onError: (err) => {
       if (String(err).includes('exited_auth_flow')) return;
       setAuthError('Sign-in did not finish. Please try again.');
@@ -105,6 +123,15 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
         throw new Error(data.error || 'Could not set up your Kassa1d wallet.');
       }
       setAccount(data.account);
+      try {
+        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
+        if (target) {
+          sessionStorage.removeItem('kassa1d.postLoginRedirect');
+          router.push(target);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
       return data.account as KassaAccount;
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Could not set up your Kassa1d wallet.');
@@ -130,8 +157,15 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(() => {
     setAuthError('');
+    try {
+      if (pathname === '/') {
+        sessionStorage.setItem('kassa1d.postLoginRedirect', '/dashboard');
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
     login();
-  }, [login]);
+  }, [login, pathname]);
 
   const signOut = useCallback(async () => {
     setWalletDrawerOpen(false);
@@ -177,6 +211,15 @@ function PrivyBackedAuthInner({ children }: { children: React.ReactNode }) {
         throw new Error(data.error || 'Could not import that Parano1d secret key.');
       }
       setAccount(data.account);
+      try {
+        const target = sessionStorage.getItem('kassa1d.postLoginRedirect');
+        if (target) {
+          sessionStorage.removeItem('kassa1d.postLoginRedirect');
+          router.push(target);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
       return data.account as KassaAccount;
     },
     [getAccessToken, user]
