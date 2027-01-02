@@ -77,11 +77,11 @@ function DashboardWorkspace() {
   return (
     <div className="kassa-container pt-6 pb-16">
       <div className="mx-auto max-w-[920px] space-y-5">
-        {/* 1. Signature Velvet Indigo Balance Card + Crisp Hairline Info Rows */}
+        {/* 1. Calm Elevated Balance Card + Crisp Hairline Info Rows */}
         <section className="dash-card">
           <div className="dash-balance-hero">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-[var(--color-field-muted)]">
+              <p className="text-sm font-medium text-[var(--color-muted)]">
                 Available balance
               </p>
 
@@ -125,11 +125,11 @@ function DashboardWorkspace() {
             </div>
 
             <div className="mt-3">
-              <p className="font-editorial text-4xl font-bold tracking-tight tabular-nums text-[var(--color-field-ink)] sm:text-[52px] sm:leading-none">
+              <p className="font-editorial text-4xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:text-[52px] sm:leading-none">
                 {formattedMainBalance}
               </p>
 
-              <p className="mt-3 text-sm font-semibold tabular-nums text-[var(--color-field-muted)]">
+              <p className="mt-3 text-sm font-semibold tabular-nums text-[var(--color-muted)]">
                 {hideBalance ? '•• NOID' : `${formatCleanNumber(ownBalanceNoid, 2)} NOID`}
               </p>
             </div>

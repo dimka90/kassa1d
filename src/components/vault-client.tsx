@@ -71,15 +71,15 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
     <div className="kassa-container pt-6 pb-16">
       <div className="mx-auto max-w-[920px] space-y-5">
         <section className="dash-card">
-          {/* Velvet Indigo Treasury Header */}
+          {/* Clean White Treasury Header */}
           <div className="dash-balance-hero">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm font-medium text-[var(--color-field-muted)]">
+              <p className="text-sm font-medium text-[var(--color-muted)]">
                 Post-quantum treasury · Base Sepolia
               </p>
 
               {vault ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-field-chip)] px-3 py-1 text-xs font-semibold text-[var(--color-field-ink)] whitespace-nowrap">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   {vault.isDeployed ? 'Deployed on-chain' : 'Ready to fund'}
                 </span>
@@ -88,13 +88,13 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
 
             <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="font-editorial flex items-baseline gap-2 !text-4xl font-bold tracking-tight tabular-nums text-[var(--color-field-ink)] sm:!text-5xl">
+                <h1 className="font-editorial flex items-baseline gap-2 !text-4xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:!text-5xl">
                   {loading ? (
                     'Syncing…'
                   ) : vault ? (
                     <>
                       <span>{vault.usdcBalance}</span>
-                      <span className="text-2xl font-semibold tracking-normal opacity-85 sm:text-3xl">
+                      <span className="text-2xl font-semibold tracking-normal text-[var(--color-muted)] sm:text-3xl">
                         USDC
                       </span>
                     </>
@@ -102,7 +102,7 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                     'Syncing…'
                   )}
                 </h1>
-                <p className="mt-2.5 text-sm font-semibold tabular-nums text-[var(--color-field-muted)]">
+                <p className="mt-2.5 text-sm font-semibold tabular-nums text-[var(--color-muted)]">
                   {loading ? 'Querying Base Sepolia…' : vault ? `${vault.ethBalance} ETH` : 'Base Sepolia testnet'}
                 </p>
               </div>

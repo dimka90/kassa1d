@@ -281,18 +281,18 @@ function EscrowStudioInner({
 
         {/* 2. Main Elevated Escrow Builder Card */}
         <section className="dash-card">
-          <div className="dash-balance-hero">
+          <div className="dash-balance-hero border-b border-[var(--color-rule)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-xl">
-                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-field-ink)] sm:!text-3xl">
+                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-ink)] sm:!text-3xl">
                   {activeMeta.name}
                 </h1>
-                <p className="mt-2 text-sm text-[var(--color-field-muted)]">
+                <p className="mt-2 text-sm text-[var(--color-muted)]">
                   {activeMeta.summary}
                 </p>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-field-chip)] px-3 py-1.5 text-xs font-semibold text-[var(--color-field-ink)] whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 {isCurrentResult && result.verified ? 'Verified rule' : 'Parano1d native'}
               </span>

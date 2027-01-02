@@ -142,18 +142,18 @@ export default function VerifyPage() {
     <div className="kassa-container pt-6 pb-16">
       <div className="mx-auto max-w-[920px] space-y-5">
         <section className="dash-card">
-          <div className="dash-balance-hero">
+          <div className="dash-balance-hero border-b border-[var(--color-rule)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-xl">
-                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-field-ink)] sm:!text-3xl">
+                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-ink)] sm:!text-3xl">
                   Verify a payment or receipt
                 </h1>
-                <p className="mt-2 text-sm text-[var(--color-field-muted)]">
+                <p className="mt-2 text-sm text-[var(--color-muted)]">
                   Check any Kassa1d receipt, Parano1d transaction ID, or offline contract proof.
                 </p>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-field-chip)] px-3 py-1.5 text-xs font-semibold text-[var(--color-field-ink)] whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-2)] whitespace-nowrap">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Instant check
               </span>

@@ -848,7 +848,17 @@ textarea.kassa-input {
   box-shadow: var(--shadow-card);
 }
 
-/* Dashboard & Merchant App Surfaces (Nogah calm structure + Kassa1d Velvet Indigo craft) */
+/* App Workspace Scope: keep Velvet Indigo exclusively on the homepage; inner app pages stay calm monochrome */
+.kassa-app-surface {
+  --color-accent: var(--color-ink);
+  --color-accent-hover: var(--color-ink-2);
+  --color-accent-deep: var(--color-ink);
+  --color-accent-hi: var(--color-ink);
+  --color-accent-soft: var(--color-paper-2);
+  --color-focus: var(--color-ink);
+}
+
+/* Dashboard & Merchant App Surfaces (Calm Nogah white cards + subtle layered elevation) */
 .dash-card {
   overflow: hidden;
   border-radius: var(--radius-card);
@@ -860,10 +870,8 @@ textarea.kassa-input {
 .dash-balance-hero {
   position: relative;
   padding: var(--space-lg);
-  background-color: var(--color-field);
-  background-image: radial-gradient(var(--color-dot-mint) 1.25px, transparent 1.25px);
-  background-size: 14px 14px;
-  color: var(--color-field-ink);
+  background: var(--color-light);
+  color: var(--color-ink);
 }
 
 .dash-unit-switch {
@@ -871,7 +879,7 @@ textarea.kassa-input {
   align-items: center;
   padding: var(--space-2xs);
   border-radius: var(--radius-pill);
-  background: var(--color-field-track);
+  background: var(--color-paper-2);
 }
 
 .dash-unit-opt {
@@ -880,14 +888,14 @@ textarea.kassa-input {
   font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1.2;
-  color: var(--color-field-muted);
+  color: var(--color-muted);
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 
 .dash-unit-opt[aria-pressed="true"] {
-  background: var(--color-light);
-  color: var(--color-accent-deep);
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
 .dash-hero-icon-btn {
@@ -897,14 +905,14 @@ textarea.kassa-input {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-pill);
-  color: var(--color-field-muted);
+  color: var(--color-muted);
   cursor: pointer;
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 
 .dash-hero-icon-btn:hover {
-  background: var(--color-field-chip);
-  color: var(--color-field-ink);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
 }
 
 .dash-hero-chip {
@@ -912,20 +920,21 @@ textarea.kassa-input {
   align-items: center;
   gap: var(--space-xs);
   border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid var(--color-field-chip-rule);
-  background: var(--color-field-chip);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
   padding: var(--space-2xs) var(--space-sm);
   font-size: var(--text-xs);
   font-weight: 500;
-  color: var(--color-field-ink);
+  color: var(--color-ink-2);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
 }
 
 .dash-hero-chip:hover {
-  background: var(--color-field-chip-hover);
-  border-color: var(--color-field-chip-rule-hover);
+  background: var(--color-paper-2);
+  border-color: var(--color-rule-2);
+  color: var(--color-ink);
 }
 
 .dash-info-row {
