@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import {
   formatCleanNumber,
@@ -621,22 +622,27 @@ function DepositWorkspace() {
                     />
 
                     {/* Custom-styled Token Dropdown */}
-                    <div className="relative shrink-0">
-                      <select
-                        aria-label={`Select token on ${chainName}`}
+                    <div className="shrink-0 min-w-[104px]">
+                      <CustomSelect
+                        ariaLabel={`Select token on ${chainName}`}
                         value={selectedToken?.assetId || ''}
-                        onChange={(e) => setSelectedAssetId(e.target.value)}
-                        className="appearance-none rounded-full border border-[var(--color-rule)] bg-[var(--color-paper-2)] py-1.5 pl-3.5 pr-8 text-sm font-semibold text-[var(--color-ink)] cursor-pointer hover:border-[var(--color-rule-2)] focus:outline-none"
-                      >
-                        {chainTokens.map((t) => (
-                          <option key={t.assetId} value={t.assetId}>
-                            {t.symbol}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-muted)]"
+                        onChange={(next) => setSelectedAssetId(next)}
+                        options={chainTokens.map((t) => ({
+                          value: t.assetId,
+                          label: t.symbol,
+                          rightTag:
+                            t.price >= 100
+                              ? `$${Math.round(t.price).toLocaleString()}`
+                              : t.price >= 0.01
+                                ? `$${t.price.toFixed(2)}`
+                                : undefined,
+                          searchText: t.assetId,
+                        }))}
+                        placeholder="Token"
+                        searchPlaceholder="Search tokens…"
+                        pill
+                        align="right"
+                        minMenuWidth={190}
                       />
                     </div>
                   </div>

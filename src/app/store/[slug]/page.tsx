@@ -22,6 +22,7 @@ export default async function StorefrontPage({
     id: c.id,
     label: c.label,
     tokenCount: c.tokenCount,
+    sampleSymbols: c.sampleSymbols,
   }));
   const initialTokens = liveTokens.map((t) => ({
     assetId: t.assetId,

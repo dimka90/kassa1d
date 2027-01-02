@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  ChevronDown,
   Copy,
   Download,
   Loader2,
@@ -14,6 +13,7 @@ import {
   QrCode,
   X,
 } from 'lucide-react';
+import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-select';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import { formatCleanNumber, shortParano1dAddress } from '@/lib/parano1d-bech32';
 
@@ -41,6 +41,7 @@ interface ChainSummary {
   id: string;
   label: string;
   tokenCount: number;
+  sampleSymbols?: string[];
 }
 
 interface OneClickToken {
@@ -71,7 +72,36 @@ interface StorefrontClientProps {
   initialTokens?: OneClickToken[];
 }
 
-const TOP_NETWORK_IDS = ['sol', 'base', 'eth', 'arb', 'btc'];
+function chainEmblemMeta(
+  id: string,
+  label: string
+): { emblem: string; emblemBg?: string; emblemFg?: string } {
+  switch (id) {
+    case 'base':
+      return { emblem: 'B', emblemBg: 'var(--color-chain-base)', emblemFg: 'var(--color-light)' };
+    case 'sol':
+      return { emblem: 'S', emblemBg: 'var(--color-chain-sol)', emblemFg: 'var(--color-light)' };
+    case 'eth':
+      return { emblem: 'E', emblemBg: 'var(--color-chain-eth)', emblemFg: 'var(--color-light)' };
+    case 'btc':
+      return { emblem: 'B', emblemBg: 'var(--color-chain-btc)', emblemFg: 'var(--color-ink)' };
+    case 'arb':
+      return { emblem: 'A', emblemBg: 'var(--color-chain-arb)', emblemFg: 'var(--color-ink)' };
+    case 'zec':
+      return { emblem: 'Z', emblemBg: 'var(--color-chain-zec)', emblemFg: 'var(--color-ink)' };
+    case 'stellar':
+      return { emblem: 'X', emblemBg: 'var(--color-chain-xlm)', emblemFg: 'var(--color-light)' };
+    default:
+      return { emblem: (label[0] || id[0] || 'C').toUpperCase() };
+  }
+}
+
+function formatTokenPriceTag(price: number): string | undefined {
+  if (!Number.isFinite(price) || price <= 0) return undefined;
+  if (price >= 100) return `$${Math.round(price).toLocaleString()}`;
+  if (price >= 0.01) return `$${price.toFixed(2)}`;
+  return undefined;
+}
 
 function storeMonogram(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -136,14 +166,43 @@ export function StorefrontClient({
       });
   }, [chains.length, tokens.length]);
 
-  const topChains = useMemo(() => {
-    const byId = new Map(chains.map((c) => [c.id, c]));
-    return TOP_NETWORK_IDS.map((id) => byId.get(id)).filter(Boolean) as ChainSummary[];
-  }, [chains]);
+  const chainTokens = useMemo(() => {
+    const allForChain = tokens.filter((t) => t.blockchain === selectedChain);
+    const priced = allForChain.filter((t) => t.price > 0);
+    const list = priced.length > 0 ? priced : allForChain;
+    return list.sort((a, b) => {
+      const rank = (sym: string) =>
+        sym === 'USDC' ? 0 : sym === 'USDT' ? 1 : sym === 'ETH' || sym === 'SOL' || sym === 'BTC' ? 2 : 3;
+      return rank(a.symbol) - rank(b.symbol) || a.symbol.localeCompare(b.symbol);
+    });
+  }, [tokens, selectedChain]);
 
-  const chainTokens = useMemo(
-    () => tokens.filter((t) => t.blockchain === selectedChain),
-    [tokens, selectedChain]
+  const chainSelectOptions = useMemo<CustomSelectOption[]>(
+    () =>
+      chains.map((c) => {
+        const meta = chainEmblemMeta(c.id, c.label);
+        return {
+          value: c.id,
+          label: c.label,
+          emblem: meta.emblem,
+          emblemBg: meta.emblemBg,
+          emblemFg: meta.emblemFg,
+          rightTag: c.tokenCount > 1 ? `${c.tokenCount} tokens` : '1 token',
+          searchText: `${c.id} ${(c.sampleSymbols || []).join(' ')}`,
+        };
+      }),
+    [chains]
+  );
+
+  const tokenSelectOptions = useMemo<CustomSelectOption[]>(
+    () =>
+      chainTokens.map((t) => ({
+        value: t.assetId,
+        label: t.symbol,
+        rightTag: formatTokenPriceTag(t.price),
+        searchText: t.assetId,
+      })),
+    [chainTokens]
   );
 
   useEffect(() => {
@@ -611,26 +670,7 @@ export function StorefrontClient({
               ) : (
                 /* Clean Network & Token Picker + Auto Live Quote */
                 <form onSubmit={requestLiveDepositAddress} className="space-y-4">
-                  {topChains.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {topChains.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setSelectedChain(c.id)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                            selectedChain === c.id
-                              ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
-                              : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                          }`}
-                        >
-                          {c.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)] gap-3">
                     <div>
                       <label
                         htmlFor="modal-chain"
@@ -638,22 +678,17 @@ export function StorefrontClient({
                       >
                         Network ({chains.length || 39})
                       </label>
-                      <div className="relative mt-1.5">
-                        <select
+                      <div className="mt-1.5">
+                        <CustomSelect
                           id="modal-chain"
+                          ariaLabel="Select payment network"
                           value={selectedChain}
-                          onChange={(e) => setSelectedChain(e.target.value)}
-                          className="app-input appearance-none pr-9"
-                        >
-                          {chains.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
-                          aria-hidden="true"
+                          onChange={(next) => setSelectedChain(next)}
+                          options={chainSelectOptions}
+                          placeholder="Choose network"
+                          searchPlaceholder="Search networks…"
+                          searchable
+                          minMenuWidth={280}
                         />
                       </div>
                     </div>
@@ -665,22 +700,17 @@ export function StorefrontClient({
                       >
                         Token
                       </label>
-                      <div className="relative mt-1.5">
-                        <select
+                      <div className="mt-1.5">
+                        <CustomSelect
                           id="modal-asset"
+                          ariaLabel="Select payment token"
                           value={selectedAssetId}
-                          onChange={(e) => setSelectedAssetId(e.target.value)}
-                          className="app-input appearance-none pr-9"
-                        >
-                          {chainTokens.map((t) => (
-                            <option key={t.assetId} value={t.assetId}>
-                              {t.symbol}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
-                          aria-hidden="true"
+                          onChange={(next) => setSelectedAssetId(next)}
+                          options={tokenSelectOptions}
+                          placeholder="Token"
+                          searchPlaceholder="Search tokens…"
+                          align="right"
+                          minMenuWidth={200}
                         />
                       </div>
                     </div>
@@ -728,8 +758,8 @@ export function StorefrontClient({
                         setRefundAddr(e.target.value);
                         if (inlineQuoteErr) setInlineQuoteErr('');
                       }}
-                      placeholder="Used only if a swap needs an automatic refund"
-                      className="app-input mt-1.5 font-mono text-xs"
+                      placeholder={`Your ${chains.find((c) => c.id === selectedChain)?.label || selectedChain} wallet address`}
+                      className="app-input mt-1.5"
                     />
                   </div>
 

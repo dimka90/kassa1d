@@ -90,6 +90,7 @@
   --shadow-dash-tile: 0 2px 6px -2px oklch(15% 0.014 275 / 0.05), 0 14px 28px -20px oklch(15% 0.014 275 / 0.12);
   --shadow-dash-tile-hover: 0 6px 16px -6px oklch(15% 0.014 275 / 0.10), 0 18px 34px -20px oklch(15% 0.014 275 / 0.16);
   --shadow-nav: 0 12px 32px -16px oklch(15% 0.014 275 / 0.14);
+  --shadow-dropdown: 0 18px 42px -14px oklch(15% 0.014 275 / 0.18), 0 2px 8px -2px oklch(15% 0.014 275 / 0.06);
   --shadow-stage: 0 28px 64px -28px oklch(44% 0.15 284 / 0.30);
   --shadow-device: 0 -10px 36px oklch(11% 0.008 260 / 0.30);
   --shadow-toast: 0 14px 36px -14px oklch(14% 0.014 260 / 0.18);
