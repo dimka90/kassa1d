@@ -96,9 +96,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
 
-      {/* Persistent Desktop Left Sidebar (TekPay Structure with Comfortable Spacing) */}
-      <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-[var(--color-rule)] bg-[var(--color-light)] lg:flex">
-        <div className="shrink-0 px-5 pt-6 pb-6">
+      {/* Persistent Desktop Left Sidebar (Balanced height so footer never clips on 768p laptops) */}
+      <aside className="sticky top-0 hidden h-screen w-[244px] shrink-0 flex-col border-r border-[var(--color-rule)] bg-[var(--color-light)] lg:flex">
+        <div className="shrink-0 px-5 pt-5 pb-4">
           <Link
             href="/"
             aria-label={`${BRAND.name} home`}
@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto px-3.5 py-1 space-y-1.5">
+        <nav aria-label="Workspace navigation" className="flex-1 overflow-y-auto px-3.5 py-1 space-y-1">
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm no-underline transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm no-underline transition-colors ${
                   active
                     ? 'bg-[var(--color-paper-2)] font-semibold text-[var(--color-ink)]'
                     : 'font-medium text-[var(--color-muted)] hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)]'
@@ -135,8 +135,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
 
-          <div className="mt-6 space-y-1.5 border-t border-[var(--color-rule)] pt-5">
-            <p className="px-3.5 pb-2 text-xs font-medium text-[var(--color-muted)]">Business</p>
+          <div className="mt-4 space-y-1 border-t border-[var(--color-rule)] pt-4">
+            <p className="px-3 pb-1.5 text-xs font-medium text-[var(--color-muted)]">Business</p>
             {BUSINESS_NAV.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm no-underline transition-colors ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm no-underline transition-colors ${
                     active
                       ? 'bg-[var(--color-paper-2)] font-semibold text-[var(--color-ink)]'
                       : 'font-medium text-[var(--color-muted)] hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)]'
@@ -164,9 +164,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
 
-        {/* Bottom Docked Wallet + Account + Settings & Sign Out (TekPay Footer) */}
-        <div className="shrink-0 border-t border-[var(--color-rule)] bg-[var(--color-light)] px-4 py-5">
-          <div className="space-y-4">
+        {/* Bottom Docked Wallet + Account + Settings & Sign Out (Always visible on 768p+) */}
+        <div className="shrink-0 border-t border-[var(--color-rule)] bg-[var(--color-light)] px-4 py-3.5">
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-[var(--color-muted)]">Parano1d</span>
               <button

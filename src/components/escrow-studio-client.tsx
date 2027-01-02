@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
@@ -23,48 +23,33 @@ const SAMPLE_BUYER_ADDRESS = 'o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8
 
 interface FriendlyRuleMeta {
   name: string;
-  summary: string;
-  merchantLabel: string;
   buyerLabel: string;
-  guarantees: readonly string[];
+  buyerPlaceholder: string;
+  releaseRule: string;
+  refundRule: (days: number) => string;
 }
 
 const FRIENDLY_RULES: Record<PruvTemplateId, FriendlyRuleMeta> = {
   kassa_escrow: {
     name: 'Delivery Escrow',
-    summary:
-      'Hold buyer funds until delivery is confirmed, or return 100% automatically when the window expires.',
-    merchantLabel: 'Merchant wallet',
-    buyerLabel: 'Buyer wallet',
-    guarantees: [
-      'Funds can only be released once to the merchant',
-      'Only the buyer can confirm delivery early',
-      '100% automatic buyer refund after the expiry window',
-    ],
+    buyerLabel: 'Buyer Parano1d wallet',
+    buyerPlaceholder: 'Paste buyer o1... address',
+    releaseRule: 'Single release on buyer confirmation',
+    refundRule: (days) => `100% auto-refund after ${days} days`,
   },
   kassa_pass: {
     name: 'Prepaid Pass',
-    summary:
-      'Let a customer prepay a capped balance per visit, with unspent NOID returned automatically at expiry.',
-    merchantLabel: 'Merchant wallet',
-    buyerLabel: 'Customer wallet',
-    guarantees: [
-      'Merchant can never pull more than the per-visit cap',
-      'Total redemptions are strictly capped at the visit limit',
-      'Every unspent NOID is refundable to the customer at expiry',
-    ],
+    buyerLabel: 'Customer Parano1d wallet',
+    buyerPlaceholder: 'Paste customer o1... address',
+    releaseRule: 'Capped merchant claim per visit',
+    refundRule: (days) => `Unused balance refunded after ${days} days`,
   },
   kassa_milestone: {
     name: 'Milestone Payouts',
-    summary:
-      'Release fixed NOID tranches with an enforced cooldown between milestones and final client recovery.',
-    merchantLabel: 'Contractor wallet',
-    buyerLabel: 'Client wallet',
-    guarantees: [
-      'Each milestone pays the exact agreed NOID amount',
-      'Mandatory cooldown period enforced between releases',
-      'Client can recover all remaining funds after expiry',
-    ],
+    buyerLabel: 'Client Parano1d wallet',
+    buyerPlaceholder: 'Paste client o1... address',
+    releaseRule: 'Fixed payout per milestone with cooldown',
+    refundRule: (days) => `Remaining funds return after ${days} days`,
   },
 };
 
@@ -86,10 +71,10 @@ function EscrowStudioInner({
     initialResult?.templateId || 'kassa_escrow'
   );
   const [merchantWallet, setMerchantWallet] = useState(account?.walletAddress || '');
-  const [buyerWallet, setBuyerWallet] = useState(SAMPLE_BUYER_ADDRESS);
+  const [editingMerchant, setEditingMerchant] = useState(false);
+  const [buyerWallet, setBuyerWallet] = useState('');
 
   const [expiryDays, setExpiryDays] = useState<number>(7);
-  const [maxFeeNoid, setMaxFeeNoid] = useState<string>('1');
   const [passBudgetNoid, setPassBudgetNoid] = useState<string>('50');
   const [perVisitCapNoid, setPerVisitCapNoid] = useState<string>('5');
   const [maxVisits, setMaxVisits] = useState<string>('10');
@@ -110,17 +95,11 @@ function EscrowStudioInner({
   }, [account?.walletAddress]);
 
   const activeMeta = FRIENDLY_RULES[selectedId];
-  const activeTemplate = useMemo(
-    () => initialTemplates.find((t) => t.id === selectedId) || initialTemplates[0],
-    [initialTemplates, selectedId]
-  );
-
-  const expiryBlock = baseHeight + expiryDays * BLOCKS_PER_DAY;
 
   function buildContractParams(templateId: PruvTemplateId): Record<string, string> {
     const merchant = (merchantWallet || account?.walletAddress || '').trim();
-    const buyer = buyerWallet.trim();
-    const maxFee = noidToUnoid(maxFeeNoid, 1);
+    const buyer = (buyerWallet || SAMPLE_BUYER_ADDRESS).trim();
+    const maxFee = String(UNOID_PER_NOID);
 
     if (templateId === 'kassa_escrow') {
       return {
@@ -166,6 +145,10 @@ function EscrowStudioInner({
 
   async function runCreateAndVerify(e: React.FormEvent) {
     e.preventDefault();
+    if (!buyerWallet.trim()) {
+      setError('Enter the buyer Parano1d wallet address or click Use sample.');
+      return;
+    }
     setCompiling(true);
     setError('');
     setSavedNotice('');
@@ -206,29 +189,34 @@ function EscrowStudioInner({
 
   const dayOptions = selectedId === 'kassa_escrow' ? [3, 7, 14, 30] : [7, 14, 30, 60];
   const isCurrentResult = result && result.templateId === selectedId;
+  const activeMerchant = merchantWallet || account?.walletAddress || '';
 
   return (
-    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
-      {/* Compact Nogah Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
-        <div className="min-w-0">
+    <div className="mx-auto max-w-[660px] px-5 py-7 sm:px-8 sm:py-9">
+      {/* Compact Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div>
           <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
             Escrow
           </h1>
           <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
-            {activeMeta.summary}
+            Create buyer-protected payment rules on Parano1d.
           </p>
         </div>
 
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          {isCurrentResult && result.verified ? 'Verified rule' : 'Parano1d native'}
+          {isCurrentResult && result.verified ? 'Verified rule' : 'Protected'}
         </span>
       </div>
 
-      {/* Compact Segmented Groove Tabs */}
-      <div className="mt-4 overflow-x-auto pb-0.5">
-        <div className="kassa-groove" role="tablist" aria-label="Escrow rule type">
+      {/* Full-Width Segmented Groove */}
+      <div className="mt-5">
+        <div
+          className="kassa-groove flex w-full"
+          role="tablist"
+          aria-label="Escrow rule type"
+        >
           {initialTemplates.map((tpl) => {
             const meta = FRIENDLY_RULES[tpl.id];
             const active = tpl.id === selectedId;
@@ -239,7 +227,7 @@ function EscrowStudioInner({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleSelectTemplate(tpl.id)}
-                className="kassa-groove-item"
+                className="kassa-groove-item flex-1"
               >
                 {meta.name}
               </button>
@@ -248,44 +236,11 @@ function EscrowStudioInner({
         </div>
       </div>
 
-      {/* Main Clean White Card */}
-      <section className="dash-card mt-5">
-        <form onSubmit={runCreateAndVerify} className="space-y-5 p-5 sm:p-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="escrow-merchant"
-                  className="text-xs font-medium text-[var(--color-ink-2)]"
-                >
-                  {activeMeta.merchantLabel}
-                </label>
-                {account?.walletAddress && merchantWallet === account.walletAddress ? (
-                  <span className="text-xs font-medium text-[var(--color-muted)]">Your wallet</span>
-                ) : account?.walletAddress ? (
-                  <button
-                    type="button"
-                    onClick={() => setMerchantWallet(account.walletAddress)}
-                    className="text-xs font-medium text-[var(--color-ink)] cursor-pointer hover:underline"
-                  >
-                    Use mine
-                  </button>
-                ) : null}
-              </div>
-              <input
-                id="escrow-merchant"
-                type="text"
-                required
-                value={merchantWallet}
-                onChange={(e) => setMerchantWallet(e.target.value)}
-                placeholder="o1..."
-                className="app-input mt-1.5 font-mono text-xs"
-              />
-              <p className="mt-1 text-xs text-[var(--color-muted)]">
-                Receives NOID ({merchantWallet ? shortParano1dAddress(merchantWallet, 5) : 'o1...'}).
-              </p>
-            </div>
-
+      {/* Single Focused White Studio Card */}
+      <section className="dash-card mt-4">
+        <form onSubmit={runCreateAndVerify}>
+          <div className="space-y-5 p-6">
+            {/* Buyer Wallet Input (Full width, clean, never pre-filled with garbage) */}
             <div>
               <div className="flex items-center justify-between gap-2">
                 <label
@@ -296,141 +251,144 @@ function EscrowStudioInner({
                 </label>
                 <button
                   type="button"
-                  onClick={() => setBuyerWallet(SAMPLE_BUYER_ADDRESS)}
+                  onClick={() => {
+                    setBuyerWallet(SAMPLE_BUYER_ADDRESS);
+                    setError('');
+                  }}
                   className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
                 >
-                  Sample address
+                  Use sample
                 </button>
               </div>
               <input
                 id="escrow-buyer"
                 type="text"
-                required
                 value={buyerWallet}
-                onChange={(e) => setBuyerWallet(e.target.value)}
-                placeholder="Paste buyer o1... address"
+                onChange={(e) => {
+                  setBuyerWallet(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder={activeMeta.buyerPlaceholder}
                 className="app-input mt-1.5 font-mono text-xs"
               />
-              <p className="mt-1 text-xs text-[var(--color-muted)]">
-                Confirms delivery early or recovers funds at expiry.
-              </p>
             </div>
-          </div>
 
-          {selectedId === 'kassa_pass' ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label
-                  htmlFor="pass-budget"
-                  className="block text-xs font-medium text-[var(--color-ink-2)]"
-                >
-                  Total pass budget (NOID)
-                </label>
-                <input
-                  id="pass-budget"
-                  type="number"
-                  min="1"
-                  step="0.5"
-                  required
-                  value={passBudgetNoid}
-                  onChange={(e) => setPassBudgetNoid(e.target.value)}
-                  className="app-input mt-1.5 tabular-nums"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="pass-cap"
-                  className="block text-xs font-medium text-[var(--color-ink-2)]"
-                >
-                  Max per visit (NOID)
-                </label>
-                <input
-                  id="pass-cap"
-                  type="number"
-                  min="0.1"
-                  step="0.5"
-                  required
-                  value={perVisitCapNoid}
-                  onChange={(e) => setPerVisitCapNoid(e.target.value)}
-                  className="app-input mt-1.5 tabular-nums"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="pass-visits"
-                  className="block text-xs font-medium text-[var(--color-ink-2)]"
-                >
-                  Max visits
-                </label>
-                <input
-                  id="pass-visits"
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  value={maxVisits}
-                  onChange={(e) => setMaxVisits(e.target.value)}
-                  className="app-input mt-1.5 tabular-nums"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {selectedId === 'kassa_milestone' ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="milestone-amount"
-                  className="block text-xs font-medium text-[var(--color-ink-2)]"
-                >
-                  Payout per milestone (NOID)
-                </label>
-                <input
-                  id="milestone-amount"
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  required
-                  value={trancheNoid}
-                  onChange={(e) => setTrancheNoid(e.target.value)}
-                  className="app-input mt-1.5 tabular-nums"
-                />
-              </div>
-
-              <div>
-                <p className="text-xs font-medium text-[var(--color-ink-2)]">
-                  Cooldown between payouts
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  {[1, 3, 7].map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setCooldownDays(d)}
-                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                        cooldownDays === d
-                          ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
-                          : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                      }`}
-                    >
-                      {d} {d === 1 ? 'day' : 'days'}
-                    </button>
-                  ))}
+            {/* Prepaid Pass Terms */}
+            {selectedId === 'kassa_pass' ? (
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="pass-budget"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
+                  >
+                    Pass budget (NOID)
+                  </label>
+                  <input
+                    id="pass-budget"
+                    type="number"
+                    min="1"
+                    step="0.5"
+                    required
+                    value={passBudgetNoid}
+                    onChange={(e) => setPassBudgetNoid(e.target.value)}
+                    className="app-input mt-1.5 tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="pass-cap"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
+                  >
+                    Max per visit (NOID)
+                  </label>
+                  <input
+                    id="pass-cap"
+                    type="number"
+                    min="0.1"
+                    step="0.5"
+                    required
+                    value={perVisitCapNoid}
+                    onChange={(e) => setPerVisitCapNoid(e.target.value)}
+                    className="app-input mt-1.5 tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="pass-visits"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
+                  >
+                    Max visits
+                  </label>
+                  <input
+                    id="pass-visits"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={maxVisits}
+                    onChange={(e) => setMaxVisits(e.target.value)}
+                    className="app-input mt-1.5 tabular-nums"
+                  />
                 </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
+            {/* Milestone Payout Terms */}
+            {selectedId === 'kassa_milestone' ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="milestone-amount"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
+                  >
+                    Payout per milestone (NOID)
+                  </label>
+                  <input
+                    id="milestone-amount"
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    required
+                    value={trancheNoid}
+                    onChange={(e) => setTrancheNoid(e.target.value)}
+                    className="app-input mt-1.5 tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-[var(--color-ink-2)]">
+                    Cooldown between payouts
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {[1, 3, 7].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setCooldownDays(d)}
+                        className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                          cooldownDays === d
+                            ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+                            : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
+                        }`}
+                      >
+                        {d} {d === 1 ? 'day' : 'days'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Auto-Refund Window */}
+            <div>
               <p className="text-xs font-medium text-[var(--color-ink-2)]">Auto-refund window</p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {dayOptions.map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => setExpiryDays(d)}
-                    className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`rounded-full border px-4 py-2 text-xs font-semibold transition cursor-pointer ${
                       expiryDays === d
                         ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
                         : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
@@ -440,62 +398,91 @@ function EscrowStudioInner({
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs tabular-nums text-[var(--color-muted)]">
-                Refund opens around Mainnet block #{expiryBlock.toLocaleString()}.
-              </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="escrow-fee"
-                className="block text-xs font-medium text-[var(--color-ink-2)]"
+            {/* Optional Custom Payout Input */}
+            {editingMerchant ? (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="escrow-merchant"
+                    className="text-xs font-medium text-[var(--color-ink-2)]"
+                  >
+                    Payout Parano1d wallet
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (account?.walletAddress) setMerchantWallet(account.walletAddress);
+                      setEditingMerchant(false);
+                    }}
+                    className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+                  >
+                    Reset to mine
+                  </button>
+                </div>
+                <input
+                  id="escrow-merchant"
+                  type="text"
+                  required
+                  value={merchantWallet}
+                  onChange={(e) => setMerchantWallet(e.target.value)}
+                  className="app-input mt-1.5 font-mono text-xs"
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {/* Crisp Hairline Summary Rows (Exact Nogah Rhythm, Zero Nested Boxes) */}
+          <div className="dash-info-row">
+            <span className="text-[var(--color-muted)]">Payout wallet</span>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-xs font-medium text-[var(--color-ink)]">
+                {activeMerchant ? shortParano1dAddress(activeMerchant, 5) : 'Your wallet'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingMerchant((v) => !v)}
+                className="text-xs font-semibold text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
               >
-                Max fee (NOID)
-              </label>
-              <input
-                id="escrow-fee"
-                type="number"
-                min="0.01"
-                step="0.1"
-                required
-                value={maxFeeNoid}
-                onChange={(e) => setMaxFeeNoid(e.target.value)}
-                className="app-input mt-1.5 tabular-nums"
-              />
+                {editingMerchant ? 'Done' : 'Change'}
+              </button>
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4">
-            <p className="text-xs font-semibold text-[var(--color-ink)]">Built-in protection</p>
-            <ul className="mt-2 space-y-1.5">
-              {activeMeta.guarantees.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-xs text-[var(--color-ink-2)]">
-                  <CheckCircle2
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-success)]"
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+          <div className="dash-info-row">
+            <span className="text-[var(--color-muted)]">Release condition</span>
+            <span className="text-right font-medium text-[var(--color-ink)]">
+              {activeMeta.releaseRule}
+            </span>
           </div>
 
-          {savedNotice ? <div className="dusk-alert-success">{savedNotice}</div> : null}
-          {error ? <div className="dusk-alert-error">{error}</div> : null}
+          <div className="dash-info-row">
+            <span className="text-[var(--color-muted)]">Buyer protection</span>
+            <span className="text-right font-medium text-[var(--color-ink)]">
+              {activeMeta.refundRule(expiryDays)}
+            </span>
+          </div>
 
-          <button type="submit" disabled={compiling} className="btn btn--primary w-full">
-            {compiling ? 'Verifying rule…' : 'Create & verify rule'}
-          </button>
+          {/* Primary Action */}
+          <div className="border-t border-[var(--color-rule)] p-6 space-y-3">
+            {savedNotice ? <div className="dusk-alert-success">{savedNotice}</div> : null}
+            {error ? <div className="dusk-alert-error">{error}</div> : null}
+
+            <button type="submit" disabled={compiling} className="btn btn--primary w-full">
+              {compiling ? 'Verifying rule…' : 'Create & verify rule'}
+            </button>
+          </div>
         </form>
 
-        {/* Collapsible Technical Proof Footer */}
-        <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Quiet Collapsible Proof Footer */}
+        <div className="border-t border-[var(--color-rule)] px-6 py-3.5">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setProofOpen((v) => !v)}
               aria-expanded={proofOpen}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
             >
               <span>Technical proof details</span>
               {proofOpen ? (
@@ -505,12 +492,7 @@ function EscrowStudioInner({
               )}
             </button>
 
-            {activeTemplate ? (
-              <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                Pruv ABI 3 ({activeTemplate.instructionCount}/{activeTemplate.maxInstructions} ops,
-                Z3 verified)
-              </span>
-            ) : null}
+            <span className="text-xs text-[var(--color-muted)]">Z3 verified</span>
           </div>
 
           {proofOpen && result ? (
