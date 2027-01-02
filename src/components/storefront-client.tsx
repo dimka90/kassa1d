@@ -13,7 +13,14 @@ export interface StorefrontProduct {
   asset: string;
   description: string;
   escrowTemplate?: string;
+  imageUrl?: string;
 }
+
+const ESCROW_LABELS: Record<string, string> = {
+  kassa_escrow: 'Delivery escrow',
+  kassa_pass: 'Prepaid pass',
+  kassa_milestone: 'Milestone escrow',
+};
 
 export interface StorefrontShop {
   slug: string;
@@ -221,29 +228,44 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
         {shop.products.map((product) => {
           const usd = noidUsd > 0 ? (product.price * noidUsd).toFixed(2) : null;
           return (
-            <article key={product.id} className="dusk-panel flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3>{product.name}</h3>
-                  {product.escrowTemplate ? (
-                    <span className="shrink-0 font-mono text-xs text-[var(--color-accent-hi)]">
-                      {product.escrowTemplate}
-                    </span>
-                  ) : null}
+            <article
+              key={product.id}
+              className="dash-card flex flex-col justify-between overflow-hidden"
+            >
+              <div>
+                {product.imageUrl ? (
+                  <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]">
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : null}
+
+                <div className="space-y-2.5 p-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="!text-lg font-semibold">{product.name}</h3>
+                    {product.escrowTemplate ? (
+                      <span className="shrink-0 text-xs font-medium text-[var(--color-muted)]">
+                        {ESCROW_LABELS[product.escrowTemplate] || product.escrowTemplate}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-sm text-[var(--color-muted)]">{product.description}</p>
                 </div>
-                <p className="text-sm text-[var(--color-muted)]">{product.description}</p>
               </div>
 
-              <div className="mt-8 space-y-4 border-t border-[var(--color-rule)] pt-5">
+              <div className="space-y-4 border-t border-[var(--color-rule)] p-5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="font-mono-fig text-2xl text-[var(--color-ink)]">
+                  <p className="text-xl font-bold tabular-nums text-[var(--color-ink)]">
                     {formatCleanNumber(product.price)}{' '}
-                    <span className="font-sans text-xs font-medium text-[var(--color-accent-hi)]">
+                    <span className="text-xs font-semibold text-[var(--color-muted)]">
                       {product.asset}
                     </span>
                   </p>
                   {usd ? (
-                    <span className="font-mono-fig text-xs text-[var(--color-muted)]">
+                    <span className="text-xs tabular-nums text-[var(--color-muted)]">
                       About ${usd} USD
                     </span>
                   ) : null}
@@ -260,7 +282,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     setInlineQuote(null);
                     setInlineQuoteErr('');
                   }}
-                  className="btn btn--secondary w-full"
+                  className="btn btn--primary w-full"
                 >
                   Pay now
                 </button>
