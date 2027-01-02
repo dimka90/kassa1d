@@ -5,20 +5,17 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Check,
   ChevronRight,
-  Copy,
   Eye,
   EyeOff,
   PlusCircle,
-  QrCode,
   ShieldCheck,
   Store,
   Vault,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
-import { formatCleanNumber, shortParano1dAddress } from '@/lib/parano1d-bech32';
+import { formatCleanNumber } from '@/lib/parano1d-bech32';
 
 interface AddressSnapshot {
   address: string;
@@ -33,7 +30,6 @@ function DashboardWorkspace() {
 
   const [displayUnit, setDisplayUnit] = useState<'USD' | 'NOID'>('USD');
   const [hideBalance, setHideBalance] = useState(false);
-  const [copiedAddr, setCopiedAddr] = useState(false);
   const [noidUsd, setNoidUsd] = useState<number>(0);
   const [ownSnapshot, setOwnSnapshot] = useState<AddressSnapshot | null>(null);
 
@@ -128,48 +124,14 @@ function DashboardWorkspace() {
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-editorial text-4xl font-bold tracking-tight tabular-nums text-[var(--color-field-ink)] sm:text-[52px] sm:leading-none">
-                  {formattedMainBalance}
-                </p>
+            <div className="mt-3">
+              <p className="font-editorial text-4xl font-bold tracking-tight tabular-nums text-[var(--color-field-ink)] sm:text-[52px] sm:leading-none">
+                {formattedMainBalance}
+              </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-[var(--color-field-muted)]">Parano1d</span>
-                  <span className="text-[var(--color-field-muted)]" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="font-semibold tabular-nums text-[var(--color-field-ink)]">
-                    {hideBalance ? '•• NOID' : `${formatCleanNumber(ownBalanceNoid, 2)} NOID`}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(walletAddress);
-                      setCopiedAddr(true);
-                      setTimeout(() => setCopiedAddr(false), 1800);
-                    }}
-                    className="dash-hero-chip"
-                  >
-                    <span>{shortParano1dAddress(walletAddress, 5)}</span>
-                    {copiedAddr ? (
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3 w-3 opacity-80" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setWalletDrawerOpen(true)}
-                className="dash-hero-chip !py-2 !px-4 !text-sm !font-semibold"
-              >
-                <QrCode className="h-4 w-4" aria-hidden="true" />
-                Wallet &amp; key
-              </button>
+              <p className="mt-3 text-sm font-semibold tabular-nums text-[var(--color-field-muted)]">
+                {hideBalance ? '•• NOID' : `${formatCleanNumber(ownBalanceNoid, 2)} NOID`}
+              </p>
             </div>
           </div>
 
