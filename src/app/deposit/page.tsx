@@ -1,12 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   Copy,
+  ExternalLink,
+  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
@@ -55,6 +59,16 @@ interface CrossChainQuote {
   note?: string;
 }
 
+interface SettlementSnapshot {
+  stage: string;
+  status: string;
+  label: string;
+  noidBought?: number;
+  parano1dTxHash?: string;
+  explorerUrl?: string;
+  error?: string;
+}
+
 const FEATURED_ORDER = [
   'sol',
   'base',
@@ -72,7 +86,7 @@ const FEATURED_ORDER = [
   'stellar',
   'xrp',
 ];
-const AMOUNT_PRESETS = ['10', '25', '50', '100'];
+const AMOUNT_PRESETS = ['3', '5', '10', '25'];
 
 function chainBadgeMeta(
   id: string,
@@ -125,7 +139,7 @@ function DepositWorkspace() {
     const solUsdc = cached.find((t) => t.blockchain === 'sol' && t.symbol === 'USDC');
     return solUsdc?.assetId || cached[0]?.assetId || '';
   });
-  const [amountIn, setAmountIn] = useState('25');
+  const [amountIn, setAmountIn] = useState('5');
 
   const [showCustomDest, setShowCustomDest] = useState(false);
   const [customDestination, setCustomDestination] = useState('');
@@ -138,7 +152,7 @@ function DepositWorkspace() {
   const [quote, setQuote] = useState<CrossChainQuote | null>(null);
   const [activeDeposit, setActiveDeposit] = useState<CrossChainQuote | null>(null);
   const [copiedDeposit, setCopiedDeposit] = useState(false);
-  const [swapStatus, setSwapStatus] = useState('');
+  const [settlement, setSettlement] = useState<SettlementSnapshot | null>(null);
   const [pollingStatus, setPollingStatus] = useState(false);
 
   const destinationAddress = showCustomDest ? customDestination.trim() : ownWallet;
@@ -273,7 +287,7 @@ function DepositWorkspace() {
     }
     setDepositBusy(true);
     setQuoteError('');
-    setSwapStatus('');
+    setSettlement(null);
     try {
       const res = await fetch('/api/multichain/quote', {
         method: 'POST',
@@ -306,9 +320,8 @@ function DepositWorkspace() {
         `/api/multichain/quote?depositAddress=${encodeURIComponent(depositAddress)}`
       );
       const data = await res.json();
-      if (res.ok && data.ok) {
-        const s = data.status?.status || data.status?.state || 'WAITING_FOR_DEPOSIT';
-        setSwapStatus(String(s));
+      if (res.ok && data.ok && data.status) {
+        setSettlement(data.status as SettlementSnapshot);
       }
     } finally {
       setPollingStatus(false);
@@ -318,12 +331,13 @@ function DepositWorkspace() {
   useEffect(() => {
     const addr = activeDeposit?.depositAddress;
     if (!addr) return;
+    if (settlement?.stage === 'COMPLETED' || settlement?.stage === 'FAILED') return;
     void checkDepositStatus(addr);
     const id = setInterval(() => {
       void checkDepositStatus(addr);
-    }, 6000);
+    }, 10_000);
     return () => clearInterval(id);
-  }, [activeDeposit?.depositAddress]);
+  }, [activeDeposit?.depositAddress, settlement?.stage]);
 
   return (
     <div className="mx-auto max-w-[540px] px-5 py-7 sm:px-8 sm:py-9 space-y-6">
@@ -341,89 +355,140 @@ function DepositWorkspace() {
       {/* Clean Rounded Nogah Deposit Card */}
       <section className="dash-card !rounded-3xl p-6 sm:p-7 space-y-5">
           {activeDeposit?.depositAddress ? (
-            /* Step 2: Live Deposit QR + Address */
-            <div className="space-y-5">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDeposit(null);
-                    setSwapStatus('');
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Change network or amount
-                </button>
-                <span className="dusk-pill-signal">
-                  {swapStatus ? swapStatus.replace(/_/g, ' ') : 'Waiting for deposit'}
-                </span>
-              </div>
-
-              <div className="rounded-2xl bg-[var(--color-paper-2)] p-4 text-center">
-                <p className="text-xs text-[var(--color-muted)]">
-                  Send exactly on {activeDeposit.originChainLabel}
-                </p>
-                <p className="font-mono-fig mt-1 text-2xl font-bold text-[var(--color-ink)]">
-                  {formatCleanNumber(activeDeposit.amountInFormatted)} {activeDeposit.originSymbol}
-                </p>
-                <p className="mt-1 text-xs text-[var(--color-accent-deep)]">
-                  Delivers about {formatReceiveNoid(activeDeposit.estimatedNoidOut)} NOID to{' '}
-                  {shortParano1dAddress(activeDeposit.destinationParano1dAddress, 5)}
-                </p>
-              </div>
-
-              <div className="flex justify-center">
-                <QrCodeBox
-                  value={activeDeposit.depositAddress}
-                  size={184}
-                  label={`${activeDeposit.originChainLabel} deposit address`}
-                />
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-3">
-                  <p className="font-mono text-xs break-all text-[var(--color-ink)]">
-                    {activeDeposit.depositAddress}
-                  </p>
+            /* Step 2: Live Deposit QR + SafeTrade Auto-Buy & Delivery Tracker */
+            settlement?.stage === 'COMPLETED' ? (
+              <div className="space-y-5 py-2 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]">
+                  <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <h2 className="!text-xl font-semibold text-[var(--color-ink)]">
+                    NOID delivered
+                  </h2>
+                  <p className="text-sm text-[var(--color-muted)]">{settlement.label}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  {settlement.explorerUrl ? (
+                    <a
+                      href={settlement.explorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn--secondary"
+                    >
+                      <span>View on NoidExplorer</span>
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  <Link href="/dashboard" className="btn btn--primary">
+                    <span>Go to Overview</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(activeDeposit.depositAddress!);
-                      setCopiedDeposit(true);
-                      setTimeout(() => setCopiedDeposit(false), 1800);
+                      setActiveDeposit(null);
+                      setSettlement(null);
                     }}
-                    className="btn btn--primary"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
                   >
-                    {copiedDeposit ? (
-                      <>
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-4 w-4" aria-hidden="true" />
-                        Copy address
-                      </>
-                    )}
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Change network or amount
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void checkDepositStatus(activeDeposit.depositAddress!)}
-                    disabled={pollingStatus}
-                    className="btn btn--secondary"
-                  >
-                    <RefreshCw
-                      className={`h-4 w-4 ${pollingStatus ? 'animate-spin' : ''}`}
-                      aria-hidden="true"
-                    />
-                    Check status
-                  </button>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>
+                      {settlement?.stage
+                        ? settlement.stage.replace(/_/g, ' ').toLowerCase()
+                        : 'waiting for deposit'}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 text-center">
+                  <p className="text-xs text-[var(--color-muted)]">
+                    Send exact amount on {activeDeposit.originChainLabel}
+                  </p>
+                  <p className="font-mono-fig mt-1 text-2xl font-bold text-[var(--color-ink)]">
+                    {formatCleanNumber(activeDeposit.amountInFormatted)} {activeDeposit.originSymbol}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--color-muted)]">
+                    Buys about{' '}
+                    <strong className="font-semibold text-[var(--color-ink)]">
+                      {formatReceiveNoid(activeDeposit.estimatedNoidOut)} NOID
+                    </strong>{' '}
+                    on SafeTrade to{' '}
+                    {shortParano1dAddress(activeDeposit.destinationParano1dAddress, 5)}
+                  </p>
+                </div>
+
+                <div className="flex justify-center">
+                  <QrCodeBox
+                    value={activeDeposit.depositAddress}
+                    size={200}
+                    label={`${activeDeposit.originChainLabel} deposit address`}
+                  />
+                </div>
+
+                {settlement?.stage === 'HOLD_NEED_WHITELIST' ? (
+                  <div className="dusk-alert-warn text-xs">{settlement.error || settlement.label}</div>
+                ) : settlement?.stage === 'FAILED' ? (
+                  <div className="dusk-alert-error text-xs">{settlement.error || settlement.label}</div>
+                ) : (
+                  <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-center text-xs text-[var(--color-ink-2)]">
+                    {settlement?.label ||
+                      `Watching ${activeDeposit.originChainLabel} automatically. Once received, Kassa1d buys NOID on SafeTrade and sends it to your wallet.`}
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-3">
+                    <p className="font-mono text-xs break-all text-[var(--color-ink)]">
+                      {activeDeposit.depositAddress}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(activeDeposit.depositAddress!);
+                        setCopiedDeposit(true);
+                        setTimeout(() => setCopiedDeposit(false), 1800);
+                      }}
+                      className="btn btn--primary"
+                    >
+                      {copiedDeposit ? (
+                        <>
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                          Copy address
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void checkDepositStatus(activeDeposit.depositAddress!)}
+                      disabled={pollingStatus}
+                      className="btn btn--secondary"
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 ${pollingStatus ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      Check status
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )
           ) : (
             /* Step 1: Clean Studio Swap Composer */
             <>

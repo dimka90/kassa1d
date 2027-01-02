@@ -18,6 +18,7 @@ import { compileAndVerifyPruvContract, PRUV_TEMPLATES } from '../src/lib/pruv-co
 import { parano1dChainAdapter } from '../src/lib/chain-adapter.ts';
 import { deriveParano1dAddressFromMasterSecret } from '../src/lib/parano1d-poseidon2b.ts';
 import { isDisposableEmail } from '../src/lib/abuse-guards.ts';
+import { simulateBuyNoidForUsdt } from '../src/lib/safetrade-client.ts';
 import {
   createSessionCookieToken,
   sealMasterSecretForUser,
@@ -219,4 +220,17 @@ test('Signed HttpOnly session cookie verifies valid users and rejects tampering 
   const tampered = tok.slice(0, -1) + (tok.endsWith('a') ? 'b' : 'a');
   assert.equal(verifySessionCookieToken(tampered, now + 10_000), null);
   assert.equal(verifySessionCookieToken(tok, now + 3_700_000), null);
+});
+
+test('SafeTrade NOID/USDT orderbook walk calculates slippage-capped buy and subtracts 1 NOID withdraw fee', () => {
+  const asks: Array<[number, number]> = [
+    [0.15, 10], // $1.50
+    [0.16, 20], // $3.20
+  ];
+  const sim = simulateBuyNoidForUsdt(3.0, asks);
+  // $3.00 * (1 - 0.006) = $2.982 usable -> 10 NOID @ 0.15 ($1.50) + 9.2625 NOID @ 0.16 ($1.482) = 19.26 NOID gross
+  assert.equal(sim.grossNoid, 19.26);
+  assert.equal(sim.netNoidAfterWithdrawFee, 18.26);
+  assert.equal(sim.worstAskPrice, 0.16);
+  assert.ok(sim.maxPriceCap > 0.16 && sim.maxPriceCap < 0.17);
 });

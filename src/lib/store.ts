@@ -67,11 +67,48 @@ export interface TrackedPruvInstance {
   createdAt: string;
 }
 
+export type SettlementStage =
+  | 'WAITING_FOR_DEPOSIT'
+  | 'SWAP_PROCESSING'
+  | 'WAITING_SAFETRADE_CREDIT'
+  | 'BUYING_NOID'
+  | 'WITHDRAWING_NOID'
+  | 'COMPLETED'
+  | 'HOLD_NEED_WHITELIST'
+  | 'FAILED';
+
+export interface SettlementJob {
+  id: string;
+  depositAddress: string;
+  originChain: string;
+  originChainLabel: string;
+  originSymbol: string;
+  amountInFormatted: string;
+  expectedUsdtOut: number;
+  expectedNoidOut: number;
+  destinationParano1dAddress: string;
+  safeTradeUsdtRecipient: string;
+  directSafeTradeUsdt?: boolean;
+  stage: SettlementStage;
+  oneClickStatus?: string;
+  oneClickDestTxHash?: string;
+  safeTradeDepositTid?: string;
+  safeTradeUsdtCredited?: number;
+  safeTradeOrderId?: string;
+  noidBought?: number;
+  safeTradeWithdrawId?: string;
+  parano1dTxHash?: string;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface KitDb {
   users: Record<string, KitUserAccount>;
   shops: KitShop[];
   orders: KitOrder[];
   pruvInstances: TrackedPruvInstance[];
+  settlementJobs: SettlementJob[];
 }
 
 const DATA_DIR =
@@ -163,6 +200,7 @@ const SEED_DB: KitDb = {
   ],
   orders: [],
   pruvInstances: [],
+  settlementJobs: [],
 };
 
 function ensureDbFile() {
@@ -210,6 +248,7 @@ export function readKitDb(): KitDb {
       shops: hydrateSeedMedia(rawShops),
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       pruvInstances: Array.isArray(parsed.pruvInstances) ? parsed.pruvInstances : [],
+      settlementJobs: Array.isArray(parsed.settlementJobs) ? parsed.settlementJobs : [],
     };
   } catch {
     return structuredClone(SEED_DB);
@@ -221,6 +260,7 @@ let writeQueue: Promise<unknown> = Promise.resolve();
 const MAX_SHOPS = 200;
 const MAX_ORDERS = 500;
 const MAX_PRUV_INSTANCES = 200;
+const MAX_SETTLEMENT_JOBS = 200;
 
 /**
  * Serialized atomic JSON store for single-replica persistent volume deployments (e.g. Railway Volume).
@@ -234,6 +274,9 @@ export function mutateKitDb<T>(fn: (db: KitDb) => T): Promise<T> {
     if (db.orders.length > MAX_ORDERS) db.orders = db.orders.slice(0, MAX_ORDERS);
     if (db.pruvInstances.length > MAX_PRUV_INSTANCES) {
       db.pruvInstances = db.pruvInstances.slice(0, MAX_PRUV_INSTANCES);
+    }
+    if (db.settlementJobs.length > MAX_SETTLEMENT_JOBS) {
+      db.settlementJobs = db.settlementJobs.slice(0, MAX_SETTLEMENT_JOBS);
     }
     const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');

@@ -314,8 +314,8 @@ export function StorefrontClient({
           `/api/multichain/quote?depositAddress=${encodeURIComponent(addr)}`
         );
         const data = await res.json();
-        if (!cancelled && data?.ok && data.status?.status) {
-          setSwapStatus(String(data.status.status));
+        if (!cancelled && data?.ok && data.status) {
+          setSwapStatus(String(data.status.label || data.status.status || 'WAITING_FOR_DEPOSIT'));
         }
       } catch {
         // Keep polling cleanly
@@ -323,7 +323,7 @@ export function StorefrontClient({
     }
 
     void pollStatus();
-    const timer = window.setInterval(() => void pollStatus(), 6000);
+    const timer = window.setInterval(() => void pollStatus(), 10_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -622,8 +622,12 @@ export function StorefrontClient({
                     </button>
 
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-ink-2)]">
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                      {swapStatus ? swapStatus.replace(/_/g, ' ').toLowerCase() : 'Waiting'}
+                      {swapStatus.toLowerCase().startsWith('delivered') ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" aria-hidden="true" />
+                      ) : (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      )}
+                      {swapStatus || 'Waiting for deposit'}
                     </span>
                   </div>
 
@@ -640,7 +644,7 @@ export function StorefrontClient({
                     <QrCodeBox value={liveDeposit.depositAddress} size={220} />
                   </div>
 
-                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
+                  <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
                     <p className="font-mono text-xs break-all text-[var(--color-ink)]">
                       {liveDeposit.depositAddress}
                     </p>

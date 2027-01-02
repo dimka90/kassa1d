@@ -10,6 +10,14 @@
 
 import { fetchNoidUsdPrice } from './parano1d-client.ts';
 import { isValidParano1dAddress } from './parano1d-bech32.ts';
+import {
+  fetchSafeTradeNoidBook,
+  getSafeTradeSolanaUsdtAddress,
+  isSafeTradeConfigured,
+  SAFETRADE_NOID_MIN_WITHDRAW,
+  SAFETRADE_NOID_WITHDRAW_FEE,
+  simulateBuyNoidForUsdt,
+} from './safetrade-client.ts';
 
 const ONECLICK_BASE_URL = (
   process.env.ONECLICK_API_URL?.trim() || 'https://1click.chaindefuser.com'
@@ -17,6 +25,8 @@ const ONECLICK_BASE_URL = (
 
 export const KASSA1D_BASE_USDC_ASSET_ID =
   'nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near';
+export const KASSA1D_SOL_USDT_ASSET_ID =
+  'nep141:sol-c800a4bd850783ccb82c2b2c7e84175443606352.omft.near';
 
 export interface OneClickToken {
   assetId: string;
@@ -354,6 +364,10 @@ export interface CrossChainNoidQuote {
   estimatedNoidOut: number;
   destinationParano1dAddress: string;
   depositAddress?: string;
+  safeTradeUsdtRecipient?: string;
+  directSafeTradeUsdt?: boolean;
+  settlementRail?: 'safetrade-orderbook' | 'treasury-base-usdc';
+  withdrawFeeNoid?: number;
   timeEstimateSeconds: number;
   deadline: string;
   solverTreasuryConfigured: boolean;
@@ -378,7 +392,14 @@ export async function createCrossChainToNoidQuote(params: {
     throw new Error('Enter a positive deposit amount.');
   }
 
-  const [tokens, noidPrice] = await Promise.all([fetchLiveOneClickTokens(), fetchNoidUsdPrice()]);
+  const safeTradeLive = isSafeTradeConfigured();
+  const [tokens, noidPrice, safeTradeBook] = await Promise.all([
+    fetchLiveOneClickTokens(),
+    fetchNoidUsdPrice(),
+    // Preserve SafeTrade API rate quota: only fetch live ask book on real live deposit creation
+    !params.dry && safeTradeLive ? fetchSafeTradeNoidBook().catch(() => null) : Promise.resolve(null),
+  ]);
+
   const token = tokens.find((t) => t.assetId === params.originAssetId);
   if (!token) {
     throw new Error('Selected origin token was not found in the live 1Click registry.');
@@ -394,12 +415,50 @@ export async function createCrossChainToNoidQuote(params: {
 
   const estimatedUsd = Number((amountNum * token.price).toFixed(2));
   const solverSpreadBps = 50; // 0.50% solver execution buffer
-  const netUsd = estimatedUsd * (1 - solverSpreadBps / 10_000);
-  const estimatedNoidOut = Number((netUsd / noidPrice.usdPerNoid).toFixed(4));
   const deadline = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-  const treasuryRecipient = process.env.KASSA1D_SOLVER_BASE_USDC_ADDRESS?.trim() || '';
-  const hasTreasury = /^0x[0-9a-fA-F]{40}$/.test(treasuryRecipient);
+  function estimateNoidFromUsdt(usdtAmount: number): {
+    netNoid: number;
+    effectivePrice: number;
+    priceSource: string;
+    withdrawFeeNoid: number;
+  } {
+    if (safeTradeBook && safeTradeBook.asks.length > 0) {
+      const sim = simulateBuyNoidForUsdt(usdtAmount, safeTradeBook.asks);
+      return {
+        netNoid: sim.netNoidAfterWithdrawFee,
+        effectivePrice: Number(sim.effectiveAvgPrice.toFixed(6)),
+        priceSource: 'SafeTrade NOID/USDT live orderbook',
+        withdrawFeeNoid: safeTradeBook.withdrawFeeNoid,
+      };
+    }
+    const netUsd = usdtAmount * (1 - solverSpreadBps / 10_000);
+    const gross = netUsd / noidPrice.usdPerNoid;
+    const netNoid = Math.max(0, Math.floor((gross - SAFETRADE_NOID_WITHDRAW_FEE) * 100) / 100);
+    return {
+      netNoid,
+      effectivePrice: noidPrice.usdPerNoid,
+      priceSource: noidPrice.source,
+      withdrawFeeNoid: SAFETRADE_NOID_WITHDRAW_FEE,
+    };
+  }
+
+  const baseTreasuryRecipient = process.env.KASSA1D_SOLVER_BASE_USDC_ADDRESS?.trim() || '';
+  const hasBaseTreasury = /^0x[0-9a-fA-F]{40}$/.test(baseTreasuryRecipient);
+
+  let safeTradeUsdtRecipient = '';
+  if (safeTradeLive) {
+    try {
+      safeTradeUsdtRecipient = await getSafeTradeSolanaUsdtAddress();
+    } catch {
+      safeTradeUsdtRecipient = '';
+    }
+  }
+
+  const useSafeTradeRail = safeTradeLive && Boolean(safeTradeUsdtRecipient);
+  const hasTreasury = useSafeTradeRail || hasBaseTreasury;
+  const targetDestAsset = useSafeTradeRail ? KASSA1D_SOL_USDT_ASSET_ID : KASSA1D_BASE_USDC_ASSET_ID;
+  const targetRecipient = useSafeTradeRail ? safeTradeUsdtRecipient : baseTreasuryRecipient;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -424,7 +483,14 @@ export async function createCrossChainToNoidQuote(params: {
       );
     }
 
-    if (token.assetId === KASSA1D_BASE_USDC_ASSET_ID) {
+    // Direct Solana USDT straight to SafeTrade Solana USDT (no 1Click swap needed!)
+    if (useSafeTradeRail && token.assetId === KASSA1D_SOL_USDT_ASSET_ID) {
+      const est = estimateNoidFromUsdt(estimatedUsd);
+      if (estimatedUsd < 1.8 || est.netNoid < SAFETRADE_NOID_MIN_WITHDRAW) {
+        throw new Error(
+          'Minimum live deposit is about $2 USD so your payout clears SafeTrade\'s 5 NOID withdrawal minimum.'
+        );
+      }
       return {
         mode: 'live-1click-deposit',
         originChain: token.blockchain,
@@ -433,11 +499,41 @@ export async function createCrossChainToNoidQuote(params: {
         originAssetId: token.assetId,
         amountInFormatted: amountStr,
         estimatedUsd,
-        noidUsdRate: noidPrice.usdPerNoid,
-        noidPriceSource: noidPrice.source,
-        estimatedNoidOut,
+        noidUsdRate: est.effectivePrice,
+        noidPriceSource: est.priceSource,
+        estimatedNoidOut: est.netNoid,
         destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
-        depositAddress: treasuryRecipient,
+        depositAddress: safeTradeUsdtRecipient,
+        safeTradeUsdtRecipient,
+        directSafeTradeUsdt: true,
+        settlementRail: 'safetrade-orderbook',
+        withdrawFeeNoid: est.withdrawFeeNoid,
+        timeEstimateSeconds: 30,
+        deadline,
+        solverTreasuryConfigured: true,
+        oneClickLiveQuote: true,
+        note: 'Direct Solana USDT deposit to SafeTrade, automatically converted to NOID on the live orderbook.',
+      };
+    }
+
+    // Fallback direct Base USDC treasury (when SafeTrade is not enabled)
+    if (!useSafeTradeRail && token.assetId === KASSA1D_BASE_USDC_ASSET_ID) {
+      const est = estimateNoidFromUsdt(estimatedUsd);
+      return {
+        mode: 'live-1click-deposit',
+        originChain: token.blockchain,
+        originChainLabel: getChainLabel(token.blockchain),
+        originSymbol: token.symbol,
+        originAssetId: token.assetId,
+        amountInFormatted: amountStr,
+        estimatedUsd,
+        noidUsdRate: est.effectivePrice,
+        noidPriceSource: est.priceSource,
+        estimatedNoidOut: est.netNoid,
+        destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
+        depositAddress: baseTreasuryRecipient,
+        settlementRail: 'treasury-base-usdc',
+        withdrawFeeNoid: est.withdrawFeeNoid,
         timeEstimateSeconds: 25,
         deadline,
         solverTreasuryConfigured: true,
@@ -457,11 +553,11 @@ export async function createCrossChainToNoidQuote(params: {
         slippageTolerance: 100,
         originAsset: token.assetId,
         depositType: 'ORIGIN_CHAIN',
-        destinationAsset: KASSA1D_BASE_USDC_ASSET_ID,
+        destinationAsset: targetDestAsset,
         amount: amountMinor,
         refundTo: refundAddr,
         refundType: 'ORIGIN_CHAIN',
-        recipient: treasuryRecipient,
+        recipient: targetRecipient,
         recipientType: 'DESTINATION_CHAIN',
         deadline,
       }),
@@ -487,9 +583,13 @@ export async function createCrossChainToNoidQuote(params: {
     }
 
     const outUsd = Number(data.quote.amountOutFormatted || estimatedUsd);
-    const liveNoidOut = Number(
-      ((outUsd * (1 - solverSpreadBps / 10_000)) / noidPrice.usdPerNoid).toFixed(4)
-    );
+    const est = estimateNoidFromUsdt(outUsd);
+
+    if (useSafeTradeRail && (outUsd < 1.6 || est.netNoid < SAFETRADE_NOID_MIN_WITHDRAW)) {
+      throw new Error(
+        'Deposit amount is too small after bridge fees. Send at least $2 USD so your payout clears SafeTrade\'s 5 NOID withdrawal minimum.'
+      );
+    }
 
     return {
       mode: 'live-1click-deposit',
@@ -499,11 +599,14 @@ export async function createCrossChainToNoidQuote(params: {
       originAssetId: token.assetId,
       amountInFormatted: data.quote.amountInFormatted || String(params.amountIn),
       estimatedUsd: Number(outUsd.toFixed(2)),
-      noidUsdRate: noidPrice.usdPerNoid,
-      noidPriceSource: noidPrice.source,
-      estimatedNoidOut: liveNoidOut,
+      noidUsdRate: est.effectivePrice,
+      noidPriceSource: est.priceSource,
+      estimatedNoidOut: est.netNoid,
       destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
       depositAddress: data.quote.depositAddress,
+      safeTradeUsdtRecipient: useSafeTradeRail ? safeTradeUsdtRecipient : undefined,
+      settlementRail: useSafeTradeRail ? 'safetrade-orderbook' : 'treasury-base-usdc',
+      withdrawFeeNoid: est.withdrawFeeNoid,
       timeEstimateSeconds: Number(data.quote.timeEstimate) || 35,
       deadline: data.quote.deadline || deadline,
       solverTreasuryConfigured: true,
@@ -512,8 +615,8 @@ export async function createCrossChainToNoidQuote(params: {
     };
   }
 
-  // Dry live quote against 1Click Mainnet API so every non-Base-USDC route gets a real Ed25519-signed solver quote
-  if (token.assetId !== KASSA1D_BASE_USDC_ASSET_ID) {
+  // Dry live quote against 1Click Mainnet API so every route gets a real Ed25519-signed quote
+  if (token.assetId !== targetDestAsset) {
     try {
       const dryRes = await fetch(`${ONECLICK_BASE_URL}/v0/quote`, {
         method: 'POST',
@@ -526,11 +629,15 @@ export async function createCrossChainToNoidQuote(params: {
           slippageTolerance: 100,
           originAsset: token.assetId,
           depositType: 'ORIGIN_CHAIN',
-          destinationAsset: KASSA1D_BASE_USDC_ASSET_ID,
+          destinationAsset: targetDestAsset,
           amount: amountMinor,
           refundTo: 'intents.near',
           refundType: 'INTENTS',
-          recipient: treasuryRecipient || '0x5D8437c2AdAB3e713c6613a0001dD191418Cf1d0',
+          recipient:
+            targetRecipient ||
+            (useSafeTradeRail
+              ? 'Bzr9PePztGPUuFUJKjDREzwan13VaYo429dDavQDcpuZ'
+              : '0x5D8437c2AdAB3e713c6613a0001dD191418Cf1d0'),
           recipientType: 'DESTINATION_CHAIN',
           deadline,
         }),
@@ -547,9 +654,7 @@ export async function createCrossChainToNoidQuote(params: {
 
       if (dryRes.ok && dryData.quote?.amountOutFormatted) {
         const outUsd = Number(dryData.quote.amountOutFormatted);
-        const liveNoidOut = Number(
-          ((outUsd * (1 - solverSpreadBps / 10_000)) / noidPrice.usdPerNoid).toFixed(4)
-        );
+        const est = estimateNoidFromUsdt(outUsd);
         return {
           mode: 'live-1click-quote',
           originChain: token.blockchain,
@@ -558,25 +663,28 @@ export async function createCrossChainToNoidQuote(params: {
           originAssetId: token.assetId,
           amountInFormatted: dryData.quote.amountInFormatted || amountStr,
           estimatedUsd: Number(outUsd.toFixed(2)),
-          noidUsdRate: noidPrice.usdPerNoid,
-          noidPriceSource: noidPrice.source,
-          estimatedNoidOut: liveNoidOut,
+          noidUsdRate: est.effectivePrice,
+          noidPriceSource: est.priceSource,
+          estimatedNoidOut: est.netNoid,
           destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
+          settlementRail: useSafeTradeRail ? 'safetrade-orderbook' : 'treasury-base-usdc',
+          withdrawFeeNoid: est.withdrawFeeNoid,
           timeEstimateSeconds: Number(dryData.quote.timeEstimate) || 25,
           deadline,
           solverTreasuryConfigured: hasTreasury,
           oneClickLiveQuote: true,
           oneClickSignature: dryData.signature,
           note: hasTreasury
-            ? 'Live rate confirmed. Enter your refund address to generate your deposit address.'
-            : 'Live rate confirmed. Instant deposit addresses activate once the settlement treasury is connected on this server.',
+            ? 'Live SafeTrade NOID/USDT rate confirmed. Enter your refund address to generate your deposit address.'
+            : 'Live rate confirmed. Instant deposit addresses activate once the settlement rail is connected.',
         };
       }
     } catch {
-      // Fall back cleanly to token registry spot calculation if 1Click dry quote times out
+      // Fall back cleanly to orderbook/spot calculation if 1Click dry quote times out
     }
   }
 
+  const fallbackEst = estimateNoidFromUsdt(estimatedUsd);
   return {
     mode: 'live-rate-preview',
     originChain: token.blockchain,
@@ -585,17 +693,19 @@ export async function createCrossChainToNoidQuote(params: {
     originAssetId: token.assetId,
     amountInFormatted: amountStr,
     estimatedUsd,
-    noidUsdRate: noidPrice.usdPerNoid,
-    noidPriceSource: noidPrice.source,
-    estimatedNoidOut,
+    noidUsdRate: fallbackEst.effectivePrice,
+    noidPriceSource: fallbackEst.priceSource,
+    estimatedNoidOut: fallbackEst.netNoid,
     destinationParano1dAddress: params.destinationParano1dAddress.trim().toLowerCase(),
+    settlementRail: useSafeTradeRail ? 'safetrade-orderbook' : 'treasury-base-usdc',
+    withdrawFeeNoid: fallbackEst.withdrawFeeNoid,
     timeEstimateSeconds: 25,
     deadline,
     solverTreasuryConfigured: hasTreasury,
     oneClickLiveQuote: false,
     note: hasTreasury
       ? 'Enter your refund address to generate your deposit address.'
-      : 'Live exchange rate confirmed. Instant deposit addresses activate once the settlement treasury is connected on this server.',
+      : 'Live exchange rate confirmed. Instant deposit addresses activate once the settlement rail is connected.',
   };
 }
 

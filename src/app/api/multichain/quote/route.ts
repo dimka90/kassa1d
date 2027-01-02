@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  createCrossChainToNoidQuote,
-  fetchOneClickSwapStatus,
-} from '@/lib/multichain-39';
+import { createCrossChainToNoidQuote } from '@/lib/multichain-39';
 import { checkApiRateLimit } from '@/lib/rate-limit';
+import {
+  advanceSettlementByDepositAddress,
+  registerSettlementJob,
+} from '@/lib/settlement-engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'depositAddress is required.' }, { status: 400 });
   }
   try {
-    const status = await fetchOneClickSwapStatus(depositAddress);
+    const status = await advanceSettlementByDepositAddress(depositAddress);
     return NextResponse.json({ ok: true, status });
   } catch (err) {
     return NextResponse.json(
@@ -44,6 +45,10 @@ export async function POST(req: NextRequest) {
       originRefundAddress: body.originRefundAddress ? String(body.originRefundAddress) : undefined,
       dry: Boolean(body.dry),
     });
+
+    if (!body.dry && quote.depositAddress) {
+      await registerSettlementJob(quote);
+    }
 
     return NextResponse.json({ ok: true, quote });
   } catch (err) {
