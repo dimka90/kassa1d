@@ -4,16 +4,18 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDownLeft,
-  ArrowUpRight,
   ChevronRight,
   Eye,
   EyeOff,
   PlusCircle,
-  ShieldCheck,
-  Store,
-  Vault,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
+import {
+  DepositTileIcon,
+  EscrowTileIcon,
+  ShopsTileIcon,
+  VaultTileIcon,
+} from '@/components/dashboard-icons';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
 import { formatCleanNumber } from '@/lib/parano1d-bech32';
 
@@ -165,66 +167,42 @@ function DashboardWorkspace() {
           aria-label="Quick actions"
         >
           <Link href="/deposit" className="dash-action-tile group">
-            <div className="flex items-start justify-between gap-2">
-              <span className="dash-action-icon">
-                <PlusCircle className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-5">
+            <span className="dash-action-icon">
+              <DepositTileIcon className="h-5 w-5" />
+            </span>
+            <div className="mt-4">
               <p className="text-sm font-semibold text-[var(--color-ink)]">Deposit</p>
               <p className="mt-0.5 text-xs text-[var(--color-muted)]">From 39 chains</p>
             </div>
           </Link>
 
           <Link href="/shops" className="dash-action-tile group">
-            <div className="flex items-start justify-between gap-2">
-              <span className="dash-action-icon">
-                <Store className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-5">
+            <span className="dash-action-icon">
+              <ShopsTileIcon className="h-5 w-5" />
+            </span>
+            <div className="mt-4">
               <p className="text-sm font-semibold text-[var(--color-ink)]">My Shops</p>
-              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Create your storefront</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Create storefront</p>
             </div>
           </Link>
 
           <Link href="/escrow" className="dash-action-tile group">
-            <div className="flex items-start justify-between gap-2">
-              <span className="dash-action-icon">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-5">
+            <span className="dash-action-icon">
+              <EscrowTileIcon className="h-5 w-5" />
+            </span>
+            <div className="mt-4">
               <p className="text-sm font-semibold text-[var(--color-ink)]">Escrow</p>
               <p className="mt-0.5 text-xs text-[var(--color-muted)]">Delivery &amp; passes</p>
             </div>
           </Link>
 
           <Link href="/vault" className="dash-action-tile group">
-            <div className="flex items-start justify-between gap-2">
-              <span className="dash-action-icon">
-                <Vault className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="h-4 w-4 text-[var(--color-muted)] opacity-55 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-accent)] group-hover:opacity-100"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-5">
+            <span className="dash-action-icon">
+              <VaultTileIcon className="h-5 w-5" />
+            </span>
+            <div className="mt-4">
               <p className="text-sm font-semibold text-[var(--color-ink)]">PQ Vault</p>
-              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Base Sepolia treasury</p>
+              <p className="mt-0.5 text-xs text-[var(--color-muted)]">Base treasury</p>
             </div>
           </Link>
         </section>

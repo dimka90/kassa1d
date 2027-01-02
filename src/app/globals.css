@@ -1017,8 +1017,8 @@ textarea.app-input {
 .dash-action-tile {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  border-radius: 20px;
+  justify-content: flex-start;
+  border-radius: 16px;
   border: var(--rule-hair) solid var(--color-rule);
   background: var(--color-light);
   padding: var(--space-lg);

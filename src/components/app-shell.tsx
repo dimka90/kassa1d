@@ -8,13 +8,13 @@ import {
   Copy,
   Home,
   KeyRound,
+  Landmark,
   LogOut,
   Menu,
   PlusCircle,
   QrCode,
   ShieldCheck,
   Store,
-  Vault,
   X,
 } from 'lucide-react';
 import { KassaLogo } from '@/components/kassa-logo';
@@ -31,7 +31,7 @@ const PRIMARY_NAV = [
   { href: '/dashboard', label: 'Overview', icon: Home },
   { href: '/deposit', label: 'Deposit', icon: PlusCircle },
   { href: '/escrow', label: 'Escrow', icon: ShieldCheck },
-  { href: '/vault', label: 'PQ Vault', icon: Vault },
+  { href: '/vault', label: 'PQ Vault', icon: Landmark },
 ];
 
 const BUSINESS_NAV = [
