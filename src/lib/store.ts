@@ -73,6 +73,7 @@ export type SettlementStage =
   | 'WAITING_SAFETRADE_CREDIT'
   | 'BUYING_NOID'
   | 'WITHDRAWING_NOID'
+  | 'FORWARDING_NOID'
   | 'COMPLETED'
   | 'HOLD_NEED_WHITELIST'
   | 'FAILED';
@@ -97,6 +98,10 @@ export interface SettlementJob {
   safeTradeOrderId?: string;
   noidBought?: number;
   safeTradeWithdrawId?: string;
+  safeTradeWithdrawTarget?: string;
+  safeTradeWithdrawTxHash?: string;
+  forwardTxHash?: string;
+  forwardedNoid?: number;
   parano1dTxHash?: string;
   error?: string;
   createdAt: string;

@@ -16,6 +16,13 @@
 import crypto from 'node:crypto';
 import { fetchOneClickSwapStatus, type CrossChainNoidQuote } from './multichain-39.ts';
 import {
+  getConfiguredPayoutWalletAddress,
+  getPayoutWalletBalance,
+  isPayoutDispatcherAvailable,
+  PARANO1D_FORWARD_FEE_BUFFER,
+  sendNoidFromPayoutWallet,
+} from './parano1d-payout.ts';
+import {
   createSafeTradeNoidMarketBuy,
   createSafeTradeNoidWithdrawal,
   fetchSafeTradeBalance,
@@ -26,6 +33,7 @@ import {
   isSafeTradeConfigured,
   SafeTradeApiError,
   SAFETRADE_NOID_MIN_WITHDRAW,
+  SAFETRADE_NOID_WITHDRAW_FEE,
   SAFETRADE_SOLANA_NETWORK_KEY,
   simulateBuyNoidForUsdt,
 } from './safetrade-client.ts';
@@ -59,13 +67,22 @@ export function stageLabel(job: SettlementJob): string {
     case 'BUYING_NOID':
       return 'Buying NOID from live sellers on SafeTrade…';
     case 'WITHDRAWING_NOID':
-      return 'Sending NOID from SafeTrade to your Parano1d wallet…';
+      return job.safeTradeWithdrawTarget &&
+        job.safeTradeWithdrawTarget !== job.destinationParano1dAddress
+        ? 'Withdrawing bought NOID from SafeTrade to Kassa1d payout node…'
+        : 'Sending NOID from SafeTrade to your Parano1d wallet…';
+    case 'FORWARDING_NOID':
+      return 'NOID received on Kassa1d payout node. Forwarding straight to your Parano1d wallet…';
     case 'COMPLETED':
-      return job.noidBought
-        ? `Delivered ~${Math.max(0, job.noidBought - 1).toFixed(2)} NOID to your wallet`
-        : 'NOID delivered to your Parano1d wallet';
-    case 'HOLD_NEED_WHITELIST':
-      return `Bought ${job.noidBought?.toFixed(2) || ''} NOID on SafeTrade. Add ${job.destinationParano1dAddress.slice(0, 10)}… to SafeTrade Address Book, then click Check status.`;
+      return job.forwardedNoid
+        ? `Delivered ${job.forwardedNoid.toFixed(2)} NOID to your wallet`
+        : job.noidBought
+          ? `Delivered ~${Math.max(0, job.noidBought - SAFETRADE_NOID_WITHDRAW_FEE).toFixed(2)} NOID to your wallet`
+          : 'NOID delivered to your Parano1d wallet';
+    case 'HOLD_NEED_WHITELIST': {
+      const targetAddr = job.safeTradeWithdrawTarget || job.destinationParano1dAddress;
+      return `Bought ${job.noidBought?.toFixed(2) || ''} NOID on SafeTrade. Add ${targetAddr.slice(0, 12)}… to SafeTrade Address Book, then click Check status.`;
+    }
     case 'FAILED':
       return job.error || 'Deposit could not be completed.';
     default:
@@ -371,7 +388,14 @@ export async function advanceSettlementByDepositAddress(
       }
     }
 
-    // 4. Withdraw bought NOID straight to user's Parano1d o1... wallet (idempotent via safeTradeWithdrawId)
+    // 4. Withdraw bought NOID from SafeTrade (to Kassa1d's dedicated whitelisted App Payout Wallet if configured,
+    //    otherwise directly to the user's o1... wallet). Strictly idempotent via safeTradeWithdrawId.
+    const appPayoutAddr = isPayoutDispatcherAvailable() ? getConfiguredPayoutWalletAddress() : null;
+    const withdrawTarget = appPayoutAddr || job.destinationParano1dAddress;
+    const needsForwardHop = Boolean(
+      appPayoutAddr && appPayoutAddr !== job.destinationParano1dAddress
+    );
+
     if (job.stage === 'WITHDRAWING_NOID' || job.stage === 'HOLD_NEED_WHITELIST') {
       if (!job.safeTradeWithdrawId) {
         const availableNoid = await fetchSafeTradeBalance('noid');
@@ -388,12 +412,13 @@ export async function advanceSettlementByDepositAddress(
 
         try {
           const withdrawal = await createSafeTradeNoidWithdrawal({
-            address: job.destinationParano1dAddress,
+            address: withdrawTarget,
             amountNoid: withdrawAmt,
           });
           const next = await persistJobPatch(job.id, {
             stage: 'WITHDRAWING_NOID',
             safeTradeWithdrawId: String(withdrawal.id),
+            safeTradeWithdrawTarget: withdrawTarget,
             noidBought: withdrawAmt,
             error: undefined,
           });
@@ -405,8 +430,9 @@ export async function advanceSettlementByDepositAddress(
           ) {
             const next = await persistJobPatch(job.id, {
               stage: 'HOLD_NEED_WHITELIST',
+              safeTradeWithdrawTarget: withdrawTarget,
               noidBought: withdrawAmt,
-              error: `Add ${job.destinationParano1dAddress} to your SafeTrade Address Book (NOID), then click Check status to deliver your ${withdrawAmt} NOID.`,
+              error: `Add Kassa1d payout address ${withdrawTarget} to your SafeTrade Address Book (NOID), then click Check status to deliver your ${withdrawAmt} NOID.`,
             });
             return toSnapshot(next || job);
           }
@@ -420,23 +446,30 @@ export async function advanceSettlementByDepositAddress(
         if (match) {
           const txid = String(match.blockchain_txid || match.txid || '').trim();
           const st = String(match.state || '').toLowerCase();
-          if (txid && /^[a-f0-9]{64}$/i.test(txid)) {
-            const next = await persistJobPatch(job.id, {
-              stage: 'COMPLETED',
-              parano1dTxHash: txid,
-              error: undefined,
-            });
-            return toSnapshot(next || job);
-          }
-          if (st === 'succeed' || st === 'done' || st === 'completed') {
-            const next = await persistJobPatch(job.id, {
-              stage: 'COMPLETED',
-              parano1dTxHash: txid || undefined,
-              error: undefined,
-            });
-            return toSnapshot(next || job);
-          }
-          if (st === 'failed' || st === 'rejected' || st === 'canceled') {
+          const broadcastDone =
+            (txid && /^[a-f0-9]{64}$/i.test(txid)) ||
+            st === 'succeed' ||
+            st === 'done' ||
+            st === 'completed';
+
+          if (broadcastDone) {
+            if (needsForwardHop && job.safeTradeWithdrawTarget === appPayoutAddr) {
+              const next = await persistJobPatch(job.id, {
+                stage: 'FORWARDING_NOID',
+                safeTradeWithdrawTxHash: txid || undefined,
+                error: undefined,
+              });
+              if (next) job = next;
+            } else {
+              const next = await persistJobPatch(job.id, {
+                stage: 'COMPLETED',
+                safeTradeWithdrawTxHash: txid || undefined,
+                parano1dTxHash: txid || undefined,
+                error: undefined,
+              });
+              return toSnapshot(next || job);
+            }
+          } else if (st === 'failed' || st === 'rejected' || st === 'canceled') {
             const next = await persistJobPatch(job.id, {
               stage: 'FAILED',
               error: `SafeTrade withdrawal ${st}. Your NOID remains in your SafeTrade account.`,
@@ -445,6 +478,53 @@ export async function advanceSettlementByDepositAddress(
           }
         }
       }
+    }
+
+    // 5. Forward confirmed NOID from Kassa1d's dedicated App Payout Wallet -> user/merchant o1... wallet
+    if (job.stage === 'FORWARDING_NOID') {
+      if (job.forwardTxHash) {
+        const next = await persistJobPatch(job.id, {
+          stage: 'COMPLETED',
+          parano1dTxHash: job.forwardTxHash,
+          error: undefined,
+        });
+        return toSnapshot(next || job);
+      }
+
+      const expectedArrived = Math.max(
+        0,
+        (job.noidBought || job.expectedNoidOut) - SAFETRADE_NOID_WITHDRAW_FEE
+      );
+      const targetForward =
+        Math.floor(Math.max(0, expectedArrived - PARANO1D_FORWARD_FEE_BUFFER) * 10_000) / 10_000;
+
+      if (targetForward <= 0) {
+        const next = await persistJobPatch(job.id, {
+          stage: 'FAILED',
+          error: 'Net NOID after network fees was zero.',
+        });
+        return toSnapshot(next || job);
+      }
+
+      const bal = await getPayoutWalletBalance();
+      // Wait cleanly until the payout node finishes syncing and SafeTrade's NOID UTXO is confirmed & spendable
+      if (bal.spendableNoid < targetForward + 0.005) {
+        return toSnapshot(job);
+      }
+
+      const sent = await sendNoidFromPayoutWallet({
+        toAddress: job.destinationParano1dAddress,
+        amountNoid: targetForward,
+      });
+
+      const next = await persistJobPatch(job.id, {
+        stage: 'COMPLETED',
+        forwardTxHash: sent.txHash,
+        parano1dTxHash: sent.txHash,
+        forwardedNoid: sent.amountNoid,
+        error: undefined,
+      });
+      return toSnapshot(next || job);
     }
 
     return toSnapshot(job);
