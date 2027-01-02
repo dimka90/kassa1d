@@ -7,7 +7,6 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
-  ShieldCheck,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
@@ -65,22 +64,13 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
   return (
     <div className="mx-auto max-w-[760px] px-5 py-7 sm:px-8 sm:py-9">
       {/* Compact Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
-            PQ Vault
-          </h1>
-          <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
-            Your post-quantum treasury on Base Sepolia.
-          </p>
-        </div>
-
-        {vault ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {vault.isDeployed ? 'Deployed' : 'Ready to fund'}
-          </span>
-        ) : null}
+      <div>
+        <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+          PQ Vault
+        </h1>
+        <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
+          Your post-quantum treasury on Base Sepolia.
+        </p>
       </div>
 
       {/* Single Clean White Treasury Card */}

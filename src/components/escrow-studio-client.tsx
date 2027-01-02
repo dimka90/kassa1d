@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Download } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
 import { shortParano1dAddress } from '@/lib/parano1d-bech32';
@@ -188,26 +188,18 @@ function EscrowStudioInner({
   }
 
   const dayOptions = selectedId === 'kassa_escrow' ? [3, 7, 14, 30] : [7, 14, 30, 60];
-  const isCurrentResult = result && result.templateId === selectedId;
   const activeMerchant = merchantWallet || account?.walletAddress || '';
 
   return (
     <div className="mx-auto max-w-[660px] px-5 py-7 sm:px-8 sm:py-9">
       {/* Compact Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
-            Escrow
-          </h1>
-          <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
-            Create buyer-protected payment rules on Parano1d.
-          </p>
-        </div>
-
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          {isCurrentResult && result.verified ? 'Verified rule' : 'Protected'}
-        </span>
+      <div>
+        <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+          Escrow
+        </h1>
+        <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
+          Create buyer-protected payment rules on Parano1d.
+        </p>
       </div>
 
       {/* Full-Width Segmented Groove */}

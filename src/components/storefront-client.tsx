@@ -9,7 +9,6 @@ import {
   Download,
   Package,
   QrCode,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
@@ -24,12 +23,6 @@ export interface StorefrontProduct {
   escrowTemplate?: string;
   imageUrl?: string;
 }
-
-const ESCROW_LABELS: Record<string, string> = {
-  kassa_escrow: 'Delivery escrow',
-  kassa_pass: 'Prepaid pass',
-  kassa_milestone: 'Milestone escrow',
-};
 
 export interface StorefrontShop {
   slug: string;
@@ -220,17 +213,9 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
             </span>
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
-                  {shop.name}
-                </h1>
-                {shop.escrowEnabled ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Buyer protected
-                  </span>
-                ) : null}
-              </div>
+              <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+                {shop.name}
+              </h1>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
                 <span>
@@ -293,19 +278,12 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 </div>
 
                 <div className="space-y-2 p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="!text-base font-semibold leading-snug text-[var(--color-ink)]">
-                      {product.name}
-                    </h2>
-                  </div>
+                  <h2 className="!text-base font-semibold leading-snug text-[var(--color-ink)]">
+                    {product.name}
+                  </h2>
                   <p className="text-xs leading-relaxed text-[var(--color-muted)]">
                     {product.description}
                   </p>
-                  {product.escrowTemplate ? (
-                    <p className="pt-0.5 text-xs font-medium text-[var(--color-success)]">
-                      {ESCROW_LABELS[product.escrowTemplate] || 'Protected checkout'}
-                    </p>
-                  ) : null}
                 </div>
               </div>
 
