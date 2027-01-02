@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
-import { fetchLiveOneClickTokens, summarizeChains } from '@/lib/multichain-39';
+import {
+  curatePaymentTokens,
+  fetchLiveOneClickTokens,
+  summarizeChains,
+} from '@/lib/multichain-39';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const tokens = await fetchLiveOneClickTokens();
+    const rawTokens = await fetchLiveOneClickTokens();
+    const tokens = curatePaymentTokens(rawTokens);
     const chains = summarizeChains(tokens);
     return NextResponse.json({
       ok: true,

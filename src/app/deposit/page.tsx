@@ -1,19 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
   Copy,
   RefreshCw,
-  Search,
 } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
-import { CustomSelect } from '@/components/ui/custom-select';
+import { CustomSelect, type CustomSelectOption } from '@/components/ui/custom-select';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
 import {
   formatCleanNumber,
@@ -57,7 +55,6 @@ interface CrossChainQuote {
   note?: string;
 }
 
-const TOP_CHAINS = ['sol', 'base', 'btc', 'eth', 'tron'];
 const FEATURED_ORDER = [
   'sol',
   'base',
@@ -77,28 +74,27 @@ const FEATURED_ORDER = [
 ];
 const AMOUNT_PRESETS = ['10', '25', '50', '100'];
 
-function chainBadgeMeta(id: string): { letter: string; bgVar: string; fgVar: string } {
+function chainBadgeMeta(
+  id: string,
+  label: string
+): { emblem: string; emblemBg?: string; emblemFg?: string } {
   switch (id) {
     case 'base':
-      return { letter: 'B', bgVar: 'var(--color-chain-base)', fgVar: 'var(--color-light)' };
+      return { emblem: 'B', emblemBg: 'var(--color-chain-base)', emblemFg: 'var(--color-light)' };
     case 'sol':
-      return { letter: 'S', bgVar: 'var(--color-chain-sol)', fgVar: 'var(--color-light)' };
+      return { emblem: 'S', emblemBg: 'var(--color-chain-sol)', emblemFg: 'var(--color-light)' };
     case 'eth':
-      return { letter: 'E', bgVar: 'var(--color-chain-eth)', fgVar: 'var(--color-light)' };
+      return { emblem: 'E', emblemBg: 'var(--color-chain-eth)', emblemFg: 'var(--color-light)' };
     case 'btc':
-      return { letter: 'B', bgVar: 'var(--color-chain-btc)', fgVar: 'var(--color-ink)' };
+      return { emblem: 'B', emblemBg: 'var(--color-chain-btc)', emblemFg: 'var(--color-ink)' };
     case 'arb':
-      return { letter: 'A', bgVar: 'var(--color-chain-arb)', fgVar: 'var(--color-ink)' };
+      return { emblem: 'A', emblemBg: 'var(--color-chain-arb)', emblemFg: 'var(--color-ink)' };
     case 'zec':
-      return { letter: 'Z', bgVar: 'var(--color-chain-zec)', fgVar: 'var(--color-ink)' };
+      return { emblem: 'Z', emblemBg: 'var(--color-chain-zec)', emblemFg: 'var(--color-ink)' };
     case 'stellar':
-      return { letter: 'X', bgVar: 'var(--color-chain-xlm)', fgVar: 'var(--color-light)' };
+      return { emblem: 'X', emblemBg: 'var(--color-chain-xlm)', emblemFg: 'var(--color-light)' };
     default:
-      return {
-        letter: (id[0] || 'C').toUpperCase(),
-        bgVar: 'var(--color-accent-soft)',
-        fgVar: 'var(--color-accent-deep)',
-      };
+      return { emblem: (label[0] || id[0] || 'C').toUpperCase() };
   }
 }
 
@@ -117,8 +113,6 @@ function DepositWorkspace() {
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [tokenError, setTokenError] = useState('');
 
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [chainQuery, setChainQuery] = useState('');
   const [selectedChain, setSelectedChain] = useState('sol');
   const [selectedAssetId, setSelectedAssetId] = useState('');
   const [amountIn, setAmountIn] = useState('25');
@@ -137,7 +131,6 @@ function DepositWorkspace() {
   const [swapStatus, setSwapStatus] = useState('');
   const [pollingStatus, setPollingStatus] = useState(false);
 
-  const pickerRef = useRef<HTMLDivElement | null>(null);
   const destinationAddress = showCustomDest ? customDestination.trim() : ownWallet;
 
   useEffect(() => {
@@ -173,57 +166,43 @@ function DepositWorkspace() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!pickerOpen) return;
-    function onDocClick(e: MouseEvent) {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
-        setPickerOpen(false);
-      }
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setPickerOpen(false);
-    }
-    window.addEventListener('mousedown', onDocClick);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDocClick);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [pickerOpen]);
-
   const sortedChains = useMemo(() => {
-    const q = chainQuery.trim().toLowerCase();
-    const list = chains.filter(
-      (c) =>
-        !q ||
-        c.label.toLowerCase().includes(q) ||
-        c.id.toLowerCase().includes(q) ||
-        c.sampleSymbols.some((s) => s.toLowerCase().includes(q))
-    );
-    return list.sort((a, b) => {
+    return [...chains].sort((a, b) => {
       const ia = FEATURED_ORDER.indexOf(a.id);
       const ib = FEATURED_ORDER.indexOf(b.id);
       if (ia !== -1 && ib !== -1) return ia - ib;
       if (ia !== -1) return -1;
       if (ib !== -1) return 1;
-      return b.tokenCount - a.tokenCount;
+      return a.label.localeCompare(b.label);
     });
-  }, [chains, chainQuery]);
-
-  const quickChains = useMemo(() => {
-    return TOP_CHAINS.map((id) => chains.find((c) => c.id === id)).filter(
-      (c): c is ChainSummary => Boolean(c)
-    );
   }, [chains]);
 
+  const chainOptions = useMemo<CustomSelectOption[]>(
+    () =>
+      sortedChains.map((c) => {
+        const badge = chainBadgeMeta(c.id, c.label);
+        return {
+          value: c.id,
+          label: c.label,
+          emblem: badge.emblem,
+          emblemBg: badge.emblemBg,
+          emblemFg: badge.emblemFg,
+          rightTag: c.sampleSymbols.slice(0, 2).join(', ') || undefined,
+          searchText: `${c.id} ${c.sampleSymbols.join(' ')}`,
+        };
+      }),
+    [sortedChains]
+  );
+
   const chainTokens = useMemo(() => {
-    return tokens
-      .filter((t) => t.blockchain === selectedChain && t.price > 0)
-      .sort((a, b) => {
-        const pref = (s: string) =>
-          s === 'USDC' ? 0 : s === 'USDT' ? 1 : s === 'ETH' || s === 'SOL' || s === 'BTC' ? 2 : 3;
-        return pref(a.symbol) - pref(b.symbol);
-      });
+    const forChain = tokens.filter((t) => t.blockchain === selectedChain);
+    const priced = forChain.filter((t) => t.price > 0);
+    const list = priced.length > 0 ? priced : forChain;
+    return list.sort((a, b) => {
+      const pref = (s: string) =>
+        s === 'USDC' ? 0 : s === 'USDT' ? 1 : s === 'ETH' || s === 'SOL' || s === 'BTC' ? 2 : 3;
+      return pref(a.symbol) - pref(b.symbol) || a.symbol.localeCompare(b.symbol);
+    });
   }, [tokens, selectedChain]);
 
   useEffect(() => {
@@ -235,7 +214,6 @@ function DepositWorkspace() {
   const selectedToken = chainTokens.find((t) => t.assetId === selectedAssetId) || chainTokens[0];
   const activeChainObj = chains.find((c) => c.id === selectedChain);
   const chainName = activeChainObj?.label || selectedChain.toUpperCase();
-  const activeBadge = chainBadgeMeta(selectedChain);
   const destValid = isValidParano1dAddress(destinationAddress);
 
   // Auto-calculate live rate cleanly when chain, token, or amount changes
@@ -336,19 +314,20 @@ function DepositWorkspace() {
   }, [activeDeposit?.depositAddress]);
 
   return (
-    <div className="kassa-container audit-shell">
-      <div className="mx-auto max-w-[520px]">
-        <div className="text-center">
-          <h1 className="!text-4xl sm:!text-5xl">Add NOID</h1>
-          <p className="mt-3 text-base text-[var(--color-muted)]">
-            Deposit from {chains.length || 39} networks straight into your Kassa1d wallet.
-          </p>
-        </div>
+    <div className="mx-auto max-w-[540px] px-5 py-7 sm:px-8 sm:py-9 space-y-6">
+      <div>
+        <h1 className="!text-2xl font-semibold tracking-tight text-[var(--color-ink)]">
+          Deposit
+        </h1>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          Fund your Kassa1d wallet from any of {chains.length || 39} networks.
+        </p>
+      </div>
 
-        {tokenError ? <div className="dusk-alert-error mt-6">{tokenError}</div> : null}
+      {tokenError ? <div className="dusk-alert-error">{tokenError}</div> : null}
 
-        {/* Elevated Studio Deposit Sheet */}
-        <section className="mt-8 rounded-[28px] bg-[var(--color-card)] p-6 shadow-[var(--shadow-card)] sm:p-8 space-y-5">
+      {/* Clean Rounded Nogah Deposit Card */}
+      <section className="dash-card !rounded-3xl p-6 sm:p-7 space-y-5">
           {activeDeposit?.depositAddress ? (
             /* Step 2: Live Deposit QR + Address */
             <div className="space-y-5">
@@ -437,146 +416,28 @@ function DepositWorkspace() {
             /* Step 1: Clean Studio Swap Composer */
             <>
               {/* 1. Network Picker */}
-              <div ref={pickerRef} className="relative space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--color-ink-2)]">From network</span>
+                  <label htmlFor="deposit-chain" className="font-medium text-[var(--color-ink-2)]">
+                    From network
+                  </label>
                   <span className="text-[var(--color-muted)]">{chains.length || 39} supported</span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen((v) => !v)}
-                  aria-expanded={pickerOpen}
-                  aria-haspopup="listbox"
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-4 py-3 text-left transition cursor-pointer hover:border-[var(--color-rule-2)]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ background: activeBadge.bgVar, color: activeBadge.fgVar }}
-                      aria-hidden="true"
-                    >
-                      {activeBadge.letter}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[var(--color-ink)]">
-                        {loadingTokens ? 'Loading networks…' : chainName}
-                      </p>
-                      <p className="truncate text-xs text-[var(--color-muted)]">
-                        {activeChainObj && activeChainObj.sampleSymbols.length > 0
-                          ? activeChainObj.sampleSymbols.join(', ')
-                          : 'USDC, USDT'}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[var(--color-muted)] transition-transform ${
-                      pickerOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {quickChains.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {quickChains.map((c) => {
-                      const active = c.id === selectedChain;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedChain(c.id);
-                            setQuoteError('');
-                          }}
-                          className={`rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
-                            active
-                              ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                              : 'border-[var(--color-rule)] bg-[var(--color-card)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                          }`}
-                        >
-                          {c.label}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setPickerOpen(true)}
-                      className="rounded-full border border-[var(--color-rule)] bg-[var(--color-card)] px-3 py-1 text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:border-[var(--color-rule-2)] hover:text-[var(--color-ink)]"
-                    >
-                      All {chains.length || 39}…
-                    </button>
-                  </div>
-                ) : null}
-
-                {pickerOpen ? (
-                  <div className="absolute left-0 right-0 top-[76px] z-30 rounded-2xl bg-[var(--color-card)] p-2.5 shadow-[var(--shadow-card)]">
-                    <div className="relative">
-                      <Search
-                        aria-hidden="true"
-                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
-                      />
-                      <input
-                        type="text"
-                        autoFocus
-                        value={chainQuery}
-                        onChange={(e) => setChainQuery(e.target.value)}
-                        placeholder="Search networks…"
-                        aria-label="Search supported networks"
-                        className="kassa-input !min-h-[42px] !pl-10 !text-sm"
-                      />
-                    </div>
-                    <div
-                      role="listbox"
-                      aria-label="Supported networks"
-                      className="mt-2 max-h-60 space-y-1 overflow-y-auto pr-1"
-                    >
-                      {sortedChains.map((c) => {
-                        const isSelected = c.id === selectedChain;
-                        const badge = chainBadgeMeta(c.id);
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            onClick={() => {
-                              setSelectedChain(c.id);
-                              setPickerOpen(false);
-                              setChainQuery('');
-                              setQuoteError('');
-                            }}
-                            className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition cursor-pointer ${
-                              isSelected
-                                ? 'bg-[var(--color-accent-soft)] text-[var(--color-ink)]'
-                                : 'hover:bg-[var(--color-paper-2)] text-[var(--color-ink-2)]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                                style={{ background: badge.bgVar, color: badge.fgVar }}
-                                aria-hidden="true"
-                              >
-                                {badge.letter}
-                              </span>
-                              <span className="truncate text-sm font-medium">{c.label}</span>
-                            </div>
-                            <span className="flex shrink-0 items-center gap-2 text-xs text-[var(--color-muted)]">
-                              <span>{c.sampleSymbols.slice(0, 2).join(', ')}</span>
-                              {isSelected ? (
-                                <Check
-                                  className="h-3.5 w-3.5 text-[var(--color-accent-deep)]"
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
+                <CustomSelect
+                  id="deposit-chain"
+                  ariaLabel="Select deposit network"
+                  value={selectedChain}
+                  onChange={(next) => {
+                    setSelectedChain(next);
+                    setQuoteError('');
+                  }}
+                  options={chainOptions}
+                  placeholder={loadingTokens ? 'Loading networks…' : 'Choose network'}
+                  searchPlaceholder="Search networks…"
+                  searchable
+                  minMenuWidth={300}
+                />
               </div>
 
               {/* 2. Connected Send -> Receive Pair */}
@@ -597,7 +458,7 @@ function DepositWorkspace() {
                             onClick={() => setAmountIn(preset)}
                             className={`rounded-full px-2.5 py-0.5 font-mono-fig text-xs font-medium transition cursor-pointer ${
                               active
-                                ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                                ? 'bg-[var(--color-ink)] text-[var(--color-paper)]'
                                 : 'text-[var(--color-muted)] hover:bg-[var(--color-paper-2)] hover:text-[var(--color-ink)]'
                             }`}
                           >
@@ -608,7 +469,7 @@ function DepositWorkspace() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 rounded-xl border border-[var(--color-rule-2)] bg-[var(--color-card)] px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-accent)]">
+                  <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-rule-2)] bg-[var(--color-card)] px-3.5 py-2.5 transition-colors focus-within:border-[var(--color-ink)]">
                     <input
                       id="deposit-amount"
                       type="number"
@@ -730,7 +591,7 @@ function DepositWorkspace() {
                     value={customDestination}
                     onChange={(e) => setCustomDestination(e.target.value)}
                     placeholder="o1…"
-                    className="kassa-input mt-1.5 font-mono text-xs"
+                    className="app-input mt-1.5 font-mono text-xs"
                   />
                 </div>
               ) : null}
@@ -755,9 +616,9 @@ function DepositWorkspace() {
                         setRefundAddress(e.target.value);
                         setQuoteError('');
                       }}
-                      placeholder={`Your ${chainName} wallet address if transfer expires`}
+                      placeholder={`Your ${chainName} wallet address`}
                       aria-label={`${chainName} refund address`}
-                      className="kassa-input font-mono text-xs"
+                      className="app-input"
                     />
                   </div>
                 ) : null}
@@ -782,8 +643,7 @@ function DepositWorkspace() {
               ) : null}
             </>
           )}
-        </section>
-      </div>
+      </section>
     </div>
   );
 }
@@ -791,7 +651,7 @@ function DepositWorkspace() {
 export default function DepositPage() {
   return (
     <AuthGate
-      title="Sign in to add NOID"
+      title="Sign in to deposit"
       description="Continue with Google or an email code. Your Parano1d wallet is created automatically so incoming deposits settle straight into your account."
     >
       <DepositWorkspace />

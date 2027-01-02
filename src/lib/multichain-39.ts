@@ -133,6 +133,140 @@ export async function fetchLiveOneClickTokens(): Promise<OneClickToken[]> {
   return tokens;
 }
 
+const CURATED_PAYMENT_SYMBOLS = new Set([
+  'USDC',
+  'USDT',
+  'DAI',
+  'EURC',
+  'PYUSD',
+  'ETH',
+  'WETH',
+  'BTC',
+  'WBTC',
+  'CBBTC',
+  'SOL',
+  'BNB',
+  'POL',
+  'MATIC',
+  'ARB',
+  'OP',
+  'AVAX',
+  'TRX',
+  'TON',
+  'SUI',
+  'NEAR',
+  'WNEAR',
+  'ZEC',
+  'XLM',
+  'XRP',
+  'DOGE',
+  'LTC',
+  'BCH',
+  'ADA',
+  'APT',
+  'STRK',
+  'DASH',
+  'XDAI',
+  'GNO',
+  'BERA',
+  'MON',
+  'HYPE',
+  'ALEO',
+  'MOVE',
+  'AAVE',
+  'LINK',
+  'UNI',
+  'WSTETH',
+  'OKB',
+]);
+
+const SYMBOL_PRIORITY = [
+  'USDC',
+  'USDT',
+  'BTC',
+  'ETH',
+  'SOL',
+  'TRX',
+  'TON',
+  'XLM',
+  'ZEC',
+  'SUI',
+  'NEAR',
+  'WNEAR',
+  'BNB',
+  'POL',
+  'AVAX',
+  'XRP',
+  'ARB',
+  'OP',
+  'ADA',
+  'LTC',
+  'APT',
+  'DAI',
+  'WBTC',
+  'CBBTC',
+  'WETH',
+];
+
+function isCleanTokenSymbol(symbol: string): boolean {
+  const s = symbol.trim();
+  if (!s || s.startsWith('$')) return false;
+  if (s.includes('(') || s.includes(')') || s.includes('_')) return false;
+  if (/deprecated/i.test(s)) return false;
+  return true;
+}
+
+/**
+ * Filter live 1Click tokens down to recognizable payment stablecoins and major
+ * network assets (no memecoins, vault receipts, or deprecated wrappers), while
+ * preserving every supported chain with at least its clean native asset.
+ */
+export function curatePaymentTokens(tokens: OneClickToken[]): OneClickToken[] {
+  const byChain = new Map<string, OneClickToken[]>();
+  for (const t of tokens) {
+    const arr = byChain.get(t.blockchain) || [];
+    arr.push(t);
+    byChain.set(t.blockchain, arr);
+  }
+
+  const result: OneClickToken[] = [];
+  for (const list of byChain.values()) {
+    const clean = list.filter((t) => isCleanTokenSymbol(t.symbol));
+    const major = clean.filter((t) => CURATED_PAYMENT_SYMBOLS.has(t.symbol.toUpperCase()));
+    const candidates =
+      major.length > 0
+        ? major
+        : clean.filter((t) => t.price > 0).slice(0, 2).length > 0
+          ? clean.filter((t) => t.price > 0).slice(0, 2)
+          : clean.slice(0, 1).length > 0
+            ? clean.slice(0, 1)
+            : list.slice(0, 1);
+
+    // Deduplicate identical symbols within the same chain (prefer priced entry)
+    const deduped = new Map<string, OneClickToken>();
+    for (const tok of candidates) {
+      const key = tok.symbol.toUpperCase();
+      const prev = deduped.get(key);
+      if (!prev || (prev.price <= 0 && tok.price > 0)) {
+        deduped.set(key, tok);
+      }
+    }
+
+    const sorted = Array.from(deduped.values()).sort((a, b) => {
+      const ia = SYMBOL_PRIORITY.indexOf(a.symbol.toUpperCase());
+      const ib = SYMBOL_PRIORITY.indexOf(b.symbol.toUpperCase());
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.symbol.localeCompare(b.symbol);
+    });
+
+    result.push(...sorted);
+  }
+
+  return result;
+}
+
 export function summarizeChains(tokens: OneClickToken[]): ChainGroupSummary[] {
   const byChain = new Map<string, OneClickToken[]>();
   for (const t of tokens) {
@@ -141,31 +275,6 @@ export function summarizeChains(tokens: OneClickToken[]): ChainGroupSummary[] {
     byChain.set(t.blockchain, arr);
   }
   const priority = ['btc', 'eth', 'sol', 'base', 'arb', 'op', 'pol', 'bsc', 'zec', 'tron', 'sui', 'ton', 'near', 'stellar', 'xrp'];
-  const symbolPriority = [
-    'USDC',
-    'USDT',
-    'BTC',
-    'ETH',
-    'SOL',
-    'TRX',
-    'TON',
-    'XLM',
-    'ZEC',
-    'SUI',
-    'NEAR',
-    'BNB',
-    'POL',
-    'AVAX',
-    'XRP',
-    'ARB',
-    'OP',
-    'ADA',
-    'LTC',
-    'APT',
-    'DAI',
-    'WBTC',
-    'WETH',
-  ];
   return Array.from(byChain.entries())
     .sort(([a], [b]) => {
       const ia = priority.indexOf(a);
@@ -180,8 +289,8 @@ export function summarizeChains(tokens: OneClickToken[]): ChainGroupSummary[] {
         (s) => !s.startsWith('$')
       );
       unique.sort((a, b) => {
-        const ia = symbolPriority.indexOf(a.toUpperCase());
-        const ib = symbolPriority.indexOf(b.toUpperCase());
+        const ia = SYMBOL_PRIORITY.indexOf(a.toUpperCase());
+        const ib = SYMBOL_PRIORITY.indexOf(b.toUpperCase());
         if (ia !== -1 && ib !== -1) return ia - ib;
         if (ia !== -1) return -1;
         if (ib !== -1) return 1;

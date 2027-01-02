@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { StorefrontClient } from '@/components/storefront-client';
-import { fetchLiveOneClickTokens, summarizeChains } from '@/lib/multichain-39';
+import {
+  curatePaymentTokens,
+  fetchLiveOneClickTokens,
+  summarizeChains,
+} from '@/lib/multichain-39';
 import { fetchNoidUsdPrice } from '@/lib/parano1d-client';
 import { readKitDb } from '@/lib/store';
 
@@ -14,10 +18,11 @@ export default async function StorefrontPage({
   const { slug } = await params;
   const db = readKitDb();
   const shop = db.shops.find((s) => s.slug === slug) || null;
-  const [price, liveTokens] = await Promise.all([
+  const [price, rawTokens] = await Promise.all([
     fetchNoidUsdPrice().catch(() => null),
     fetchLiveOneClickTokens().catch(() => []),
   ]);
+  const liveTokens = curatePaymentTokens(rawTokens);
   const initialChains = summarizeChains(liveTokens).map((c) => ({
     id: c.id,
     label: c.label,

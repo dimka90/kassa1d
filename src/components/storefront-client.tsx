@@ -181,13 +181,14 @@ export function StorefrontClient({
     () =>
       chains.map((c) => {
         const meta = chainEmblemMeta(c.id, c.label);
+        const symbols = (c.sampleSymbols || []).slice(0, 2).join(', ');
         return {
           value: c.id,
           label: c.label,
           emblem: meta.emblem,
           emblemBg: meta.emblemBg,
           emblemFg: meta.emblemFg,
-          rightTag: c.tokenCount > 1 ? `${c.tokenCount} tokens` : '1 token',
+          rightTag: symbols || undefined,
           searchText: `${c.id} ${(c.sampleSymbols || []).join(' ')}`,
         };
       }),
@@ -717,7 +718,7 @@ export function StorefrontClient({
                   </div>
 
                   {/* Clean Auto Quote Summary */}
-                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] divide-y divide-[var(--color-rule)] text-xs">
+                  <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] divide-y divide-[var(--color-rule)] text-xs">
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <span className="text-[var(--color-muted)]">You send</span>
                       <span className="font-semibold tabular-nums text-[var(--color-ink)]">
@@ -790,7 +791,7 @@ export function StorefrontClient({
                   <QrCodeBox value={shop.payoutAddress} size={200} />
                 </div>
 
-                <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
+                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
                   <p className="font-mono text-xs break-all text-[var(--color-ink)]">
                     {shop.payoutAddress}
                   </p>
