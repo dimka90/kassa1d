@@ -103,8 +103,9 @@ const SEED_DB: KitDb = {
           price: 48,
           asset: 'NOID',
           escrowTemplate: 'kassa_escrow',
+          imageUrl: '/images/shop/ceramic-pour-over.jpg',
           description:
-            'Hand-glazed matte ceramic dripper backed by Z3-verified Pruv delivery escrow and an offline O(1) receipt.',
+            'Hand-glazed matte ceramic dripper with glass carafe, buyer delivery protection, and a verifiable receipt.',
         },
         {
           id: 'prod-2',
@@ -112,8 +113,9 @@ const SEED_DB: KitDb = {
           price: 24,
           asset: 'NOID',
           escrowTemplate: 'kassa_escrow',
+          imageUrl: '/images/shop/archival-tote.jpg',
           description:
-            '16oz organic cotton tote with verifiable merchant proof-of-purchase that survives chain pruning.',
+            '16oz raw organic cotton everyday carryall with reinforced handles and instant proof of purchase.',
         },
         {
           id: 'prod-3',
@@ -121,8 +123,9 @@ const SEED_DB: KitDb = {
           price: 50,
           asset: 'NOID',
           escrowTemplate: 'kassa_pass',
+          imageUrl: '/images/shop/coffee-club-pass.jpg',
           description:
-            'Prepaid metered tab (5 NOID max per visit, 10 visits cap, automatic refund of unspent balance at expiry).',
+            'Ten prepaid specialty coffee visits capped at 5 NOID each, with automatic refund of any unspent balance.',
         },
       ],
     },
@@ -171,14 +174,40 @@ function ensureDbFile() {
   }
 }
 
+function hydrateSeedMedia(shops: KitShop[]): KitShop[] {
+  const seedMap = new Map(SEED_DB.shops.map((s) => [s.slug, s]));
+  return shops.map((shop) => {
+    const seed = seedMap.get(shop.slug);
+    if (!seed) return shop;
+    const seedProducts = new Map(seed.products.map((p) => [p.id, p]));
+    return {
+      ...shop,
+      products: shop.products.map((prod) => {
+        const sp = seedProducts.get(prod.id);
+        if (!sp) return prod;
+        return {
+          ...prod,
+          imageUrl: prod.imageUrl || sp.imageUrl,
+          description:
+            prod.description.includes('O(1)') || prod.description.includes('survives chain pruning')
+              ? sp.description
+              : prod.description,
+        };
+      }),
+    };
+  });
+}
+
 export function readKitDb(): KitDb {
   ensureDbFile();
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf8');
     const parsed = JSON.parse(raw) as Partial<KitDb>;
+    const rawShops =
+      Array.isArray(parsed.shops) && parsed.shops.length > 0 ? parsed.shops : SEED_DB.shops;
     return {
       users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
-      shops: Array.isArray(parsed.shops) && parsed.shops.length > 0 ? parsed.shops : SEED_DB.shops,
+      shops: hydrateSeedMedia(rawShops),
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       pruvInstances: Array.isArray(parsed.pruvInstances) ? parsed.pruvInstances : [],
     };

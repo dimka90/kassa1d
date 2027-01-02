@@ -2,9 +2,18 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  Package,
+  QrCode,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { QrCodeBox } from '@/components/ui/qr-code-box';
-import { formatCleanNumber } from '@/lib/parano1d-bech32';
+import { formatCleanNumber, shortParano1dAddress } from '@/lib/parano1d-bech32';
 
 export interface StorefrontProduct {
   id: string;
@@ -64,6 +73,13 @@ interface StorefrontClientProps {
   initialNoidUsd: number;
 }
 
+function storeMonogram(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'KS';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps) {
   const [noidUsd] = useState(initialNoidUsd);
 
@@ -84,7 +100,8 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
   const [verifyingOrder, setVerifyingOrder] = useState(false);
   const [orderErr, setOrderErr] = useState('');
   const [verifiedReceipt, setVerifiedReceipt] = useState<Record<string, unknown> | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedStoreAddr, setCopiedStoreAddr] = useState(false);
+  const [copiedCheckoutAddr, setCopiedCheckoutAddr] = useState(false);
 
   useEffect(() => {
     fetch('/api/multichain/tokens')
@@ -192,81 +209,117 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
     URL.revokeObjectURL(url);
   }
 
-  function copyAddr(addr: string) {
-    navigator.clipboard.writeText(addr);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
   return (
-    <div className="kassa-container audit-shell space-y-12">
-      <div className="audit-head">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1>{shop.name}</h1>
-            {shop.escrowEnabled ? <span className="dusk-pill-signal">Z3 Pruv Escrow</span> : null}
+    <div className="mx-auto max-w-[1060px] px-5 py-7 sm:px-8 sm:py-10 space-y-8">
+      {/* Clean Boutique Storefront Header */}
+      <section className="dash-card p-6 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-ink)] text-sm font-bold text-[var(--color-paper)]">
+              {storeMonogram(shop.name)}
+            </span>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+                  {shop.name}
+                </h1>
+                {shop.escrowEnabled ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-success-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Buyer protected
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+                <span>
+                  {shop.category}, {shop.city}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(shop.payoutAddress);
+                    setCopiedStoreAddr(true);
+                    setTimeout(() => setCopiedStoreAddr(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] px-2.5 py-0.5 font-mono text-xs text-[var(--color-ink-2)] cursor-pointer hover:border-[var(--color-rule-2)]"
+                >
+                  <span>{shortParano1dAddress(shop.payoutAddress, 5)}</span>
+                  {copiedStoreAddr ? (
+                    <Check className="h-3 w-3 text-[var(--color-success)]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-[var(--color-muted)]" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
-          <p className="mt-3 text-sm text-[var(--color-ink-2)]">
-            {shop.category}, {shop.city}
-          </p>
-          <p className="mt-2 font-mono text-xs text-[var(--color-muted)] break-all">
-            Settlement o1 address: {shop.payoutAddress}
-          </p>
-        </div>
 
-        <div className="flex flex-wrap gap-3 lg:justify-end">
-          <Link href={`/till/${shop.slug}`} className="btn btn--secondary">
-            Open Counter QR Till
-          </Link>
-          <Link href="/escrow" className="btn btn--quiet">
-            Inspect escrow proof
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link href={`/till/${shop.slug}`} className="btn btn--quiet">
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              Counter QR Till
+            </Link>
+            <Link href="/verify" className="btn btn--quiet">
+              Verify receipt
+            </Link>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {/* Product Catalog Grid */}
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {shop.products.map((product) => {
           const usd = noidUsd > 0 ? (product.price * noidUsd).toFixed(2) : null;
           return (
             <article
               key={product.id}
-              className="dash-card flex flex-col justify-between overflow-hidden"
+              className="dash-card group flex flex-col justify-between overflow-hidden"
             >
               <div>
-                {product.imageUrl ? (
-                  <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]">
+                <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]">
+                  {product.imageUrl ? (
                     <img
                       src={product.imageUrl}
                       alt={product.name}
                       className="h-full w-full object-cover"
                     />
-                  </div>
-                ) : null}
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[var(--color-muted)]">
+                      <Package className="h-8 w-8 opacity-35" aria-hidden="true" />
+                    </div>
+                  )}
+                </div>
 
-                <div className="space-y-2.5 p-5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="!text-lg font-semibold">{product.name}</h3>
-                    {product.escrowTemplate ? (
-                      <span className="shrink-0 text-xs font-medium text-[var(--color-muted)]">
-                        {ESCROW_LABELS[product.escrowTemplate] || product.escrowTemplate}
-                      </span>
-                    ) : null}
+                <div className="space-y-2 p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="!text-base font-semibold leading-snug text-[var(--color-ink)]">
+                      {product.name}
+                    </h2>
                   </div>
-                  <p className="text-sm text-[var(--color-muted)]">{product.description}</p>
+                  <p className="text-xs leading-relaxed text-[var(--color-muted)]">
+                    {product.description}
+                  </p>
+                  {product.escrowTemplate ? (
+                    <p className="pt-0.5 text-xs font-medium text-[var(--color-success)]">
+                      {ESCROW_LABELS[product.escrowTemplate] || 'Protected checkout'}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
-              <div className="space-y-4 border-t border-[var(--color-rule)] p-5">
+              <div className="space-y-3.5 border-t border-[var(--color-rule)] p-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-xl font-bold tabular-nums text-[var(--color-ink)]">
-                    {formatCleanNumber(product.price)}{' '}
+                    {formatCleanNumber(product.price, 2)}{' '}
                     <span className="text-xs font-semibold text-[var(--color-muted)]">
                       {product.asset}
                     </span>
                   </p>
                   {usd ? (
                     <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                      About ${usd} USD
+                      ~${usd} USD
                     </span>
                   ) : null}
                 </div>
@@ -284,7 +337,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   }}
                   className="btn btn--primary w-full"
                 >
-                  Pay now
+                  Buy now
                 </button>
               </div>
             </article>
@@ -292,49 +345,66 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
         })}
       </div>
 
-      {/* Checkout Modal */}
+      {/* Buyer Checkout Modal */}
       {selectedProduct ? (
         <div
           className="kassa-modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label={selectedProduct.name}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedProduct(null);
+          }}
         >
           <div className="kassa-modal-panel space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--color-rule)] pb-4">
-              <div>
-                <h2 className="!text-2xl">{selectedProduct.name}</h2>
-                <p className="font-mono-fig mt-1 text-sm text-[var(--color-accent-hi)]">
-                  {formatCleanNumber(selectedProduct.price)} {selectedProduct.asset}
-                  {noidUsd > 0 ? ` (about $${(selectedProduct.price * noidUsd).toFixed(2)} USD)` : ''}
-                </p>
+              <div className="flex min-w-0 items-center gap-3.5">
+                {selectedProduct.imageUrl ? (
+                  <img
+                    src={selectedProduct.imageUrl}
+                    alt={selectedProduct.name}
+                    className="h-14 w-14 shrink-0 rounded-xl border border-[var(--color-rule)] object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <h2 className="truncate !text-lg font-semibold text-[var(--color-ink)]">
+                    {selectedProduct.name}
+                  </h2>
+                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-ink-2)]">
+                    {formatCleanNumber(selectedProduct.price, 2)} {selectedProduct.asset}
+                    {noidUsd > 0
+                      ? ` (~$${(selectedProduct.price * noidUsd).toFixed(2)} USD)`
+                      : ''}
+                  </p>
+                </div>
               </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedProduct(null)}
                 aria-label="Close checkout"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-rule-2)] bg-transparent text-[var(--color-ink)] cursor-pointer hover:bg-[var(--color-paper-3)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink)] cursor-pointer hover:bg-[var(--color-paper-2)]"
               >
-                <X aria-hidden="true" className="h-5 w-5" />
+                <X aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="dusk-tabs w-full" role="tablist" aria-label="Payment method">
+            <div className="kassa-groove flex w-full" role="tablist" aria-label="Payment method">
               <button
                 type="button"
                 role="tab"
                 aria-selected={payTab === 'direct'}
                 onClick={() => setPayTab('direct')}
-                className="dusk-tab flex-1"
+                className="kassa-groove-item flex-1"
               >
-                Direct NOID (Paramo1d)
+                Direct NOID
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={payTab === 'multichain'}
                 onClick={() => setPayTab('multichain')}
-                className="dusk-tab flex-1"
+                className="kassa-groove-item flex-1"
               >
                 Pay from {chains.length || 39} chains
               </button>
@@ -345,26 +415,39 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                 <div className="flex flex-col items-center gap-3">
                   <QrCodeBox
                     value={shop.payoutAddress}
-                    size={172}
-                    label="Raw Paramo1d wallet QR (o1…)"
-                    sublabel={shop.payoutAddress}
+                    size={168}
+                    label="Parano1d payment QR"
+                    sublabel={shortParano1dAddress(shop.payoutAddress, 6)}
                   />
                   <button
                     type="button"
-                    onClick={() => copyAddr(shop.payoutAddress)}
+                    onClick={() => {
+                      navigator.clipboard.writeText(shop.payoutAddress);
+                      setCopiedCheckoutAddr(true);
+                      setTimeout(() => setCopiedCheckoutAddr(false), 1800);
+                    }}
                     className="btn btn--quiet"
                   >
-                    <Copy aria-hidden="true" className="h-4 w-4" />
-                    {copied ? 'Copied address' : 'Copy o1… address'}
+                    {copiedCheckoutAddr ? (
+                      <>
+                        <Check aria-hidden="true" className="h-4 w-4 text-[var(--color-success)]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy aria-hidden="true" className="h-4 w-4" />
+                        Copy address
+                      </>
+                    )}
                   </button>
                 </div>
 
                 <div className="space-y-3 border-t border-[var(--color-rule)] pt-4">
                   <label
                     htmlFor="checkout-txid"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
                   >
-                    Paste confirmed Parano1d txid to issue a sealed receipt
+                    Paste Parano1d transaction hash to generate your receipt
                   </label>
                   <input
                     id="checkout-txid"
@@ -372,8 +455,8 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     type="text"
                     value={txHash}
                     onChange={(e) => setTxHash(e.target.value)}
-                    placeholder="64-character hex Parano1d transaction hash"
-                    className="kassa-input font-mono text-xs"
+                    placeholder="64-character Parano1d transaction hash"
+                    className="app-input font-mono text-xs"
                   />
                   <button
                     type="button"
@@ -381,9 +464,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     disabled={verifyingOrder || !txHash.trim()}
                     className="btn btn--primary w-full"
                   >
-                    {verifyingOrder
-                      ? 'Verifying on Parano1d Mainnet…'
-                      : 'Verify on-chain and mint receipt'}
+                    {verifyingOrder ? 'Verifying payment…' : 'Confirm payment'}
                   </button>
                 </div>
 
@@ -393,7 +474,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   <div className="dusk-subwell space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-medium text-[var(--color-success)]">
-                        Payment verified and receipt sealed.
+                        Payment verified and receipt issued.
                       </p>
                       <button
                         type="button"
@@ -401,7 +482,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                         className="btn btn--quiet"
                       >
                         <Download aria-hidden="true" className="h-4 w-4" />
-                        Download JSON
+                        Download receipt
                       </button>
                     </div>
                     <pre className="dusk-code max-h-44">
@@ -416,116 +497,117 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                   <div>
                     <label
                       htmlFor="modal-chain"
-                      className="block text-sm font-medium text-[var(--color-ink-2)]"
+                      className="block text-xs font-medium text-[var(--color-ink-2)]"
                     >
-                      Origin chain ({chains.length || 39} live)
+                      Network ({chains.length || 39} supported)
                     </label>
-                    <select
-                      id="modal-chain"
-                      value={selectedChain}
-                      onChange={(e) => setSelectedChain(e.target.value)}
-                      className="kassa-input mt-2"
-                    >
-                      {chains.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label} ({c.tokenCount})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative mt-1.5">
+                      <select
+                        id="modal-chain"
+                        value={selectedChain}
+                        onChange={(e) => setSelectedChain(e.target.value)}
+                        className="app-input appearance-none pr-9"
+                      >
+                        {chains.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label
                       htmlFor="modal-asset"
-                      className="block text-sm font-medium text-[var(--color-ink-2)]"
+                      className="block text-xs font-medium text-[var(--color-ink-2)]"
                     >
-                      Asset
+                      Token
                     </label>
-                    <select
-                      id="modal-asset"
-                      value={selectedAssetId}
-                      onChange={(e) => setSelectedAssetId(e.target.value)}
-                      className="kassa-input mt-2"
-                    >
-                      {chainTokens.map((t) => (
-                        <option key={t.assetId} value={t.assetId}>
-                          {t.symbol}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative mt-1.5">
+                      <select
+                        id="modal-asset"
+                        value={selectedAssetId}
+                        onChange={(e) => setSelectedAssetId(e.target.value)}
+                        className="app-input appearance-none pr-9"
+                      >
+                        {chainTokens.map((t) => (
+                          <option key={t.assetId} value={t.assetId}>
+                            {t.symbol}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
                 </div>
 
                 <div>
                   <label
                     htmlFor="modal-refund"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
+                    className="block text-xs font-medium text-[var(--color-ink-2)]"
                   >
-                    Origin-chain refund address (for live deposit)
+                    Refund address on origin chain
                   </label>
                   <input
                     id="modal-refund"
                     type="text"
                     value={refundAddr}
                     onChange={(e) => setRefundAddr(e.target.value)}
-                    placeholder="Your refund wallet on the origin chain"
-                    className="kassa-input mt-2 font-mono text-xs"
+                    placeholder="Your wallet address on the selected chain"
+                    className="app-input mt-1.5 font-mono text-xs"
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={() => requestInlineMultichainQuote(true)}
                     disabled={inlineQuoting || !selectedAssetId}
                     className="btn btn--primary flex-1"
                   >
-                    {inlineQuoting
-                      ? 'Quoting…'
-                      : `Get 1Click quote (${formatCleanNumber(estimatedOriginAmount, 4)} ${activeToken?.symbol || ''})`}
+                    {inlineQuoting ? 'Quoting…' : 'Preview quote'}
                   </button>
                   <button
                     type="button"
                     onClick={() => requestInlineMultichainQuote(false)}
                     disabled={inlineQuoting || !selectedAssetId || !refundAddr.trim()}
-                    className="btn btn--secondary flex-1"
+                    className="btn btn--quiet flex-1"
                   >
-                    Mint deposit address
+                    Get deposit address
                   </button>
                 </div>
 
                 {inlineQuoteErr ? <div className="dusk-alert-error">{inlineQuoteErr}</div> : null}
 
                 {inlineQuote ? (
-                  <div className="dusk-subwell space-y-3 text-sm">
+                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 space-y-2.5 text-sm">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-[var(--color-accent-hi)]">
-                        {inlineQuote.originChainLabel} to Parano1d NOID
+                      <span className="font-semibold text-[var(--color-ink)]">
+                        {inlineQuote.originChainLabel} to NOID
                       </span>
-                      <span className="font-mono-fig text-xs text-[var(--color-muted)]">
-                        About {inlineQuote.timeEstimateSeconds}s
+                      <span className="text-xs tabular-nums text-[var(--color-muted)]">
+                        ~{inlineQuote.timeEstimateSeconds}s
                       </span>
                     </div>
-                    <p className="font-mono-fig text-sm text-[var(--color-ink)]">
-                      Send {inlineQuote.amountInFormatted} {inlineQuote.originSymbol} (about $
+                    <p className="text-sm tabular-nums text-[var(--color-ink-2)]">
+                      Send {inlineQuote.amountInFormatted} {inlineQuote.originSymbol} (~$
                       {inlineQuote.estimatedUsd.toFixed(2)}) for{' '}
                       {formatCleanNumber(inlineQuote.estimatedNoidOut, 2)} NOID
                     </p>
-                    {inlineQuote.oneClickSignature ? (
-                      <p className="truncate font-mono text-xs text-[var(--color-accent-hi)]">
-                        Signed: {inlineQuote.oneClickSignature}
-                      </p>
-                    ) : null}
                     {inlineQuote.depositAddress ? (
-                      <div className="flex flex-col items-center gap-2 pt-2">
-                        <QrCodeBox
-                          value={inlineQuote.depositAddress}
-                          size={140}
-                          label={`${inlineQuote.originChainLabel} deposit QR`}
-                          sublabel={inlineQuote.depositAddress}
-                        />
+                      <div className="pt-2 flex flex-col items-center gap-2 border-t border-[var(--color-rule)]">
+                        <QrCodeBox value={inlineQuote.depositAddress} size={140} />
+                        <p className="font-mono text-xs break-all text-[var(--color-ink)]">
+                          {inlineQuote.depositAddress}
+                        </p>
                       </div>
-                    ) : inlineQuote.note ? (
-                      <p className="text-xs text-[var(--color-muted)]">{inlineQuote.note}</p>
                     ) : null}
                   </div>
                 ) : null}
