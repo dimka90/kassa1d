@@ -21,11 +21,6 @@ interface VaultClientProps {
   initialVault: Parano1dXVaultLookup | null;
 }
 
-function shortHex(addr: string): string {
-  if (!addr || addr.length < 14) return addr;
-  return `${addr.slice(0, 8)}…${addr.slice(-6)}`;
-}
-
 function VaultClientInner({ initialVault }: VaultClientProps) {
   const { account } = useKassaAuth();
   const [authority, setAuthority] = useState(REFERENCE_AUTHORITY);
@@ -34,7 +29,7 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
   const [error, setError] = useState('');
   const [vault, setVault] = useState<Parano1dXVaultLookup | null>(initialVault);
   const [copiedVault, setCopiedVault] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
@@ -55,10 +50,10 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
         `/api/vault?authority=${encodeURIComponent(authVal)}&index=${encodeURIComponent(idxVal)}`
       );
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load vault details.');
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load vault.');
       setVault(data.vault);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load vault details.');
+      setError(err instanceof Error ? err.message : 'Could not load vault.');
     } finally {
       setLoading(false);
     }
@@ -68,107 +63,94 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
   const isReference = authority === REFERENCE_AUTHORITY;
 
   return (
-    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
-      {/* Compact Nogah Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-[760px] px-5 py-7 sm:px-8 sm:py-9">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
             PQ Vault
           </h1>
           <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
-            Post-quantum Base Sepolia treasury controlled directly by your Parano1d wallet.
+            Your post-quantum treasury on Base Sepolia.
           </p>
         </div>
 
         {vault ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {vault.isDeployed ? 'Deployed on-chain' : 'Ready to fund'}
+            {vault.isDeployed ? 'Deployed' : 'Ready to fund'}
           </span>
         ) : null}
       </div>
 
-      {/* Segmented Source Groove + Slot Switcher */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="kassa-groove" role="tablist" aria-label="Vault owner">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isOwnWallet}
-            onClick={() => {
-              if (!account?.walletAddress) return;
-              setAuthority(account.walletAddress);
-              setIndex('0');
-              void runLookup(account.walletAddress, '0');
-            }}
-            className="kassa-groove-item"
-          >
-            My wallet
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isReference}
-            onClick={() => {
-              setAuthority(REFERENCE_AUTHORITY);
-              setIndex('0');
-              void runLookup(REFERENCE_AUTHORITY, '0');
-            }}
-            className="kassa-groove-item"
-          >
-            Live reference vault
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-[var(--color-muted)]">Slot</span>
-          {['0', '1', '2'].map((slot) => (
-            <button
-              key={slot}
-              type="button"
-              onClick={() => {
-                setIndex(slot);
-                void runLookup(authority, slot);
-              }}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition cursor-pointer ${
-                index === slot
-                  ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
-                  : 'border-[var(--color-rule)] bg-[var(--color-light)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-              }`}
-            >
-              #{slot}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Treasury Card */}
+      {/* Single Clean White Treasury Card */}
       <section className="dash-card mt-5">
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs text-[var(--color-muted)]">Treasury balance · Base Sepolia</p>
-              <p className="font-editorial mt-1.5 flex items-baseline gap-2 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:text-4xl">
-                {loading ? (
-                  'Syncing…'
-                ) : vault ? (
-                  <>
-                    <span>{vault.usdcBalance}</span>
-                    <span className="text-lg font-semibold tracking-normal text-[var(--color-muted)]">
-                      USDC
-                    </span>
-                  </>
-                ) : (
-                  'Syncing…'
-                )}
-              </p>
-              <p className="mt-1 text-xs font-medium tabular-nums text-[var(--color-muted)]">
-                {loading ? 'Querying Base Sepolia…' : vault ? `${vault.ethBalance} ETH` : ''}
-              </p>
-            </div>
+        {/* Balance Section */}
+        <div className="p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-xs font-medium text-[var(--color-muted)]">Treasury balance</p>
 
             {vault ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={vault.basescanVaultUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-muted)] no-underline hover:text-[var(--color-ink)]"
+              >
+                <span>View on BaseScan</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
+          </div>
+
+          <p className="font-editorial mt-2 flex items-baseline gap-2 text-4xl font-bold tracking-tight tabular-nums text-[var(--color-ink)]">
+            {loading ? (
+              'Syncing…'
+            ) : vault ? (
+              <>
+                <span>{vault.usdcBalance}</span>
+                <span className="text-xl font-semibold tracking-normal text-[var(--color-muted)]">
+                  USDC
+                </span>
+              </>
+            ) : (
+              'Syncing…'
+            )}
+          </p>
+
+          <p className="mt-1.5 text-sm font-medium tabular-nums text-[var(--color-muted)]">
+            {loading ? 'Checking Base Sepolia…' : vault ? `${vault.ethBalance} ETH` : ''}
+          </p>
+
+          {error ? <div className="dusk-alert-error mt-4">{error}</div> : null}
+        </div>
+
+        {/* Clean Receive & QR Section (Directly inside card, zero nested box clutter) */}
+        {vault ? (
+          <div className="flex flex-col items-start gap-6 border-t border-[var(--color-rule)] p-6 sm:flex-row sm:items-center sm:p-7">
+            <QrCodeBox value={vault.vaultAddress} size={132} />
+
+            <div className="min-w-0 flex-1 space-y-3">
+              <div>
+                <p className="text-xs font-medium text-[var(--color-muted)]">
+                  Deposit address (Base Sepolia · Vault #{index})
+                </p>
+                <p className="mt-1 font-mono text-xs text-[var(--color-ink)] break-all">
+                  {vault.vaultAddress}
+                </p>
+              </div>
+
+              <p className="text-xs text-[var(--color-muted)]">
+                Linked to{' '}
+                <span className="font-medium text-[var(--color-ink)]">
+                  {authority.startsWith('o1')
+                    ? shortParano1dAddress(authority, 5)
+                    : 'Reference vault'}
+                </span>
+                . Send Base Sepolia USDC or ETH here to fund.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -176,94 +158,102 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                     setCopiedVault(true);
                     setTimeout(() => setCopiedVault(false), 1800);
                   }}
-                  className="dash-hero-chip"
+                  className="btn btn--primary"
                 >
-                  <span>{shortHex(vault.vaultAddress)}</span>
                   {copiedVault ? (
-                    <Check className="h-3.5 w-3.5 text-[var(--color-success)]" aria-hidden="true" />
+                    <>
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      Copied
+                    </>
                   ) : (
-                    <Copy className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      Copy address
+                    </>
                   )}
                 </button>
 
-                <a
-                  href={vault.basescanVaultUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="dash-hero-chip no-underline"
+                <button
+                  type="button"
+                  onClick={() => setSwitcherOpen((v) => !v)}
+                  className="btn btn--quiet"
                 >
-                  <span>BaseScan</span>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-                </a>
-              </div>
-            ) : null}
-          </div>
-
-          {error ? <div className="dusk-alert-error mt-4">{error}</div> : null}
-
-          {vault ? (
-            <div className="mt-5 flex flex-col items-start gap-5 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:flex-row sm:items-center">
-              <QrCodeBox value={vault.vaultAddress} size={124} label="Vault deposit QR" />
-
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <div>
-                  <p className="text-xs font-medium text-[var(--color-muted)]">
-                    Deposit address (Base Sepolia)
-                  </p>
-                  <p className="mt-0.5 font-mono text-xs text-[var(--color-ink)] break-all">
-                    {vault.vaultAddress}
-                  </p>
-                </div>
-
-                <p className="text-xs text-[var(--color-muted)]">
-                  Derived from{' '}
-                  <span className="font-medium text-[var(--color-ink)]">
-                    {authority.startsWith('o1')
-                      ? shortParano1dAddress(authority, 5)
-                      : shortHex(authority)}
-                  </span>{' '}
-                  with zero ECDSA admin keys.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(vault.vaultAddress);
-                      setCopiedVault(true);
-                      setTimeout(() => setCopiedVault(false), 1800);
-                    }}
-                    className="btn btn--primary"
-                  >
-                    {copiedVault ? 'Copied address' : 'Copy address'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCustomOpen((v) => !v)}
-                    className="btn btn--quiet"
-                  >
-                    Custom address
-                  </button>
-                </div>
+                  {switcherOpen ? 'Hide options' : 'Switch vault'}
+                </button>
               </div>
             </div>
-          ) : null}
+          </div>
+        ) : null}
 
-          {customOpen ? (
+        {/* Optional Vault Switcher (Only opens when requested) */}
+        {switcherOpen ? (
+          <div className="space-y-4 border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-6 py-5 sm:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="kassa-groove" role="tablist" aria-label="Vault owner">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isOwnWallet}
+                  onClick={() => {
+                    if (!account?.walletAddress) return;
+                    setAuthority(account.walletAddress);
+                    setIndex('0');
+                    void runLookup(account.walletAddress, '0');
+                  }}
+                  className="kassa-groove-item"
+                >
+                  My wallet
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isReference}
+                  onClick={() => {
+                    setAuthority(REFERENCE_AUTHORITY);
+                    setIndex('0');
+                    void runLookup(REFERENCE_AUTHORITY, '0');
+                  }}
+                  className="kassa-groove-item"
+                >
+                  Reference vault
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-[var(--color-muted)]">Slot</span>
+                {['0', '1', '2'].map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => {
+                      setIndex(slot);
+                      void runLookup(authority, slot);
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition cursor-pointer ${
+                      index === slot
+                        ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+                        : 'border-[var(--color-rule)] bg-[var(--color-light)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
+                    }`}
+                  >
+                    #{slot}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void runLookup();
               }}
-              className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:grid-cols-4"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-4"
             >
               <div className="sm:col-span-3">
                 <label
                   htmlFor="vault-authority"
                   className="block text-xs font-medium text-[var(--color-ink-2)]"
                 >
-                  Parano1d o1… wallet or 32-byte 0x hash
+                  Custom Parano1d wallet or 0x authority
                 </label>
                 <input
                   id="vault-authority"
@@ -279,17 +269,17 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                 </button>
               </div>
             </form>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
 
-        {/* Collapsible Technical Footer */}
-        <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Quiet Collapsible Technical Footer */}
+        <div className="border-t border-[var(--color-rule)] px-6 py-3.5 sm:px-7">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setDetailsOpen((v) => !v)}
               aria-expanded={detailsOpen}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
             >
               <span>Contract details</span>
               {detailsOpen ? (
@@ -299,11 +289,7 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
               )}
             </button>
 
-            {vault ? (
-              <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                Base Sepolia (84532), {vault.verifierLiveBytes.toLocaleString()} B verifier
-              </span>
-            ) : null}
+            <span className="text-xs text-[var(--color-muted)]">Base Sepolia</span>
           </div>
 
           {detailsOpen && vault ? (
