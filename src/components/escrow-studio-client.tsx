@@ -1,16 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Layers,
-  ShieldCheck,
-  Ticket,
-} from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { AuthGate } from '@/components/auth-gate';
 import { useKassaAuth } from '@/components/kassa-auth-provider';
 import { shortParano1dAddress } from '@/lib/parano1d-bech32';
@@ -32,20 +23,17 @@ const SAMPLE_BUYER_ADDRESS = 'o1ne0txvfueqt4mmtfajphnvtw50jzwul62arn4yks9ygwunx8
 
 interface FriendlyRuleMeta {
   name: string;
-  tagline: string;
   summary: string;
   merchantLabel: string;
   buyerLabel: string;
   guarantees: readonly string[];
-  icon: typeof ShieldCheck;
 }
 
 const FRIENDLY_RULES: Record<PruvTemplateId, FriendlyRuleMeta> = {
   kassa_escrow: {
     name: 'Delivery Escrow',
-    tagline: 'Release on delivery, or automatic refund at expiry',
     summary:
-      'Holds buyer funds safely until delivery is confirmed. If the order expires, the buyer recovers 100% automatically.',
+      'Hold buyer funds until delivery is confirmed, or return 100% automatically when the window expires.',
     merchantLabel: 'Merchant wallet',
     buyerLabel: 'Buyer wallet',
     guarantees: [
@@ -53,13 +41,11 @@ const FRIENDLY_RULES: Record<PruvTemplateId, FriendlyRuleMeta> = {
       'Only the buyer can confirm delivery early',
       '100% automatic buyer refund after the expiry window',
     ],
-    icon: ShieldCheck,
   },
   kassa_pass: {
     name: 'Prepaid Pass',
-    tagline: 'Capped merchant redemptions with unused refund',
     summary:
-      'Lets a customer prepay a balance with a strict per-visit cap. Any unspent NOID returns to the buyer after expiry.',
+      'Let a customer prepay a capped balance per visit, with unspent NOID returned automatically at expiry.',
     merchantLabel: 'Merchant wallet',
     buyerLabel: 'Customer wallet',
     guarantees: [
@@ -67,13 +53,11 @@ const FRIENDLY_RULES: Record<PruvTemplateId, FriendlyRuleMeta> = {
       'Total redemptions are strictly capped at the visit limit',
       'Every unspent NOID is refundable to the customer at expiry',
     ],
-    icon: Ticket,
   },
   kassa_milestone: {
     name: 'Milestone Payouts',
-    tagline: 'Fixed tranches with cooldown and client recovery',
     summary:
-      'Releases fixed payouts one milestone at a time with an enforced cooldown between payments and final expiry protection.',
+      'Release fixed NOID tranches with an enforced cooldown between milestones and final client recovery.',
     merchantLabel: 'Contractor wallet',
     buyerLabel: 'Client wallet',
     guarantees: [
@@ -81,7 +65,6 @@ const FRIENDLY_RULES: Record<PruvTemplateId, FriendlyRuleMeta> = {
       'Mandatory cooldown period enforced between releases',
       'Client can recover all remaining funds after expiry',
     ],
-    icon: Layers,
   },
 };
 
@@ -105,7 +88,6 @@ function EscrowStudioInner({
   const [merchantWallet, setMerchantWallet] = useState(account?.walletAddress || '');
   const [buyerWallet, setBuyerWallet] = useState(SAMPLE_BUYER_ADDRESS);
 
-  // Human-friendly terms (converted cleanly to Parano1d blocks & uNOID on compile)
   const [expiryDays, setExpiryDays] = useState<number>(7);
   const [maxFeeNoid, setMaxFeeNoid] = useState<string>('1');
   const [passBudgetNoid, setPassBudgetNoid] = useState<string>('50');
@@ -204,9 +186,7 @@ function EscrowStudioInner({
         throw new Error(data.error || 'Could not verify this escrow rule.');
       }
       setResult(data.result);
-      setSavedNotice(
-        `${activeMeta.name} verified for your wallet. Expand the proof panel below to inspect or download it.`
-      );
+      setSavedNotice(`${activeMeta.name} verified and ready for your wallet.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not verify this escrow rule.');
     } finally {
@@ -224,445 +204,404 @@ function EscrowStudioInner({
     URL.revokeObjectURL(url);
   }
 
-  const dayOptions =
-    selectedId === 'kassa_escrow' ? [3, 7, 14, 30] : [7, 14, 30, 60];
-
+  const dayOptions = selectedId === 'kassa_escrow' ? [3, 7, 14, 30] : [7, 14, 30, 60];
   const isCurrentResult = result && result.templateId === selectedId;
 
   return (
-    <div className="kassa-container pt-6 pb-16">
-      <div className="mx-auto max-w-[920px] space-y-5">
-        {/* 1. Clean 3-Card Rule Chooser */}
-        <fieldset className="border-0 p-0">
-          <legend className="visually-hidden">Choose buyer protection rule</legend>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-            {initialTemplates.map((tpl) => {
-              const meta = FRIENDLY_RULES[tpl.id];
-              const Icon = meta.icon;
-              const active = tpl.id === selectedId;
-              return (
+    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
+      {/* Compact Nogah Page Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+        <div className="min-w-0">
+          <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+            Escrow
+          </h1>
+          <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
+            {activeMeta.summary}
+          </p>
+        </div>
+
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+          {isCurrentResult && result.verified ? 'Verified rule' : 'Parano1d native'}
+        </span>
+      </div>
+
+      {/* Compact Segmented Groove Tabs */}
+      <div className="mt-4 overflow-x-auto pb-0.5">
+        <div className="kassa-groove" role="tablist" aria-label="Escrow rule type">
+          {initialTemplates.map((tpl) => {
+            const meta = FRIENDLY_RULES[tpl.id];
+            const active = tpl.id === selectedId;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTemplate(tpl.id)}
+                className="kassa-groove-item"
+              >
+                {meta.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Clean White Card */}
+      <section className="dash-card mt-5">
+        <form onSubmit={runCreateAndVerify} className="space-y-5 p-5 sm:p-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between gap-2">
                 <label
-                  key={tpl.id}
-                  className={`dash-action-tile cursor-pointer ${
-                    active ? '!border-[var(--color-accent)]' : ''
-                  }`}
+                  htmlFor="escrow-merchant"
+                  className="text-xs font-medium text-[var(--color-ink-2)]"
                 >
-                  <input
-                    type="radio"
-                    name="escrow-rule"
-                    value={tpl.id}
-                    checked={active}
-                    onChange={() => handleSelectTemplate(tpl.id)}
-                    className="visually-hidden"
-                  />
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`dash-action-icon ${
-                        active ? '!bg-[var(--color-accent)] !text-[var(--color-accent-ink)]' : ''
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    {active ? (
-                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-4">
-                    <p className="text-sm font-semibold text-[var(--color-ink)]">{meta.name}</p>
-                    <p className="mt-1 text-xs text-[var(--color-muted)]">{meta.tagline}</p>
-                  </div>
+                  {activeMeta.merchantLabel}
                 </label>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        {/* 2. Main Elevated Escrow Builder Card */}
-        <section className="dash-card">
-          <div className="dash-balance-hero border-b border-[var(--color-rule)]">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-xl">
-                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-ink)] sm:!text-3xl">
-                  {activeMeta.name}
-                </h1>
-                <p className="mt-2 text-sm text-[var(--color-muted)]">
-                  {activeMeta.summary}
-                </p>
-              </div>
-
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {isCurrentResult && result.verified ? 'Verified rule' : 'Parano1d native'}
-              </span>
-            </div>
-          </div>
-
-          <form onSubmit={runCreateAndVerify} className="space-y-5 p-6 sm:p-7">
-            {/* Wallets */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="escrow-merchant"
-                    className="text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    {activeMeta.merchantLabel}
-                  </label>
-                  {account?.walletAddress && merchantWallet === account.walletAddress ? (
-                    <span className="text-xs font-medium text-[var(--color-accent-deep)]">
-                      Your wallet
-                    </span>
-                  ) : account?.walletAddress ? (
-                    <button
-                      type="button"
-                      onClick={() => setMerchantWallet(account.walletAddress)}
-                      className="text-xs font-medium text-[var(--color-accent-deep)] cursor-pointer hover:underline"
-                    >
-                      Use mine
-                    </button>
-                  ) : null}
-                </div>
-                <input
-                  id="escrow-merchant"
-                  type="text"
-                  required
-                  value={merchantWallet}
-                  onChange={(e) => setMerchantWallet(e.target.value)}
-                  placeholder="o1..."
-                  className="kassa-input mt-1.5 text-xs"
-                />
-                <p className="mt-1.5 text-xs text-[var(--color-muted)]">
-                  Receives NOID when terms are fulfilled (
-                  {merchantWallet ? shortParano1dAddress(merchantWallet, 5) : 'o1...'}).
-                </p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="escrow-buyer"
-                    className="text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    {activeMeta.buyerLabel}
-                  </label>
+                {account?.walletAddress && merchantWallet === account.walletAddress ? (
+                  <span className="text-xs font-medium text-[var(--color-muted)]">Your wallet</span>
+                ) : account?.walletAddress ? (
                   <button
                     type="button"
-                    onClick={() => setBuyerWallet(SAMPLE_BUYER_ADDRESS)}
-                    className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+                    onClick={() => setMerchantWallet(account.walletAddress)}
+                    className="text-xs font-medium text-[var(--color-ink)] cursor-pointer hover:underline"
                   >
-                    Sample address
+                    Use mine
                   </button>
-                </div>
-                <input
-                  id="escrow-buyer"
-                  type="text"
-                  required
-                  value={buyerWallet}
-                  onChange={(e) => setBuyerWallet(e.target.value)}
-                  placeholder="Paste buyer o1... address"
-                  className="kassa-input mt-1.5 text-xs"
-                />
-                <p className="mt-1.5 text-xs text-[var(--color-muted)]">
-                  Approves release early or reclaims funds automatically at expiry.
-                </p>
+                ) : null}
               </div>
+              <input
+                id="escrow-merchant"
+                type="text"
+                required
+                value={merchantWallet}
+                onChange={(e) => setMerchantWallet(e.target.value)}
+                placeholder="o1..."
+                className="app-input mt-1.5 font-mono text-xs"
+              />
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                Receives NOID ({merchantWallet ? shortParano1dAddress(merchantWallet, 5) : 'o1...'}).
+              </p>
             </div>
 
-            {/* Template-Specific Human Terms */}
-            {selectedId === 'kassa_pass' ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="pass-budget"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    Total pass budget (NOID)
-                  </label>
-                  <input
-                    id="pass-budget"
-                    type="number"
-                    min="1"
-                    step="0.5"
-                    required
-                    value={passBudgetNoid}
-                    onChange={(e) => setPassBudgetNoid(e.target.value)}
-                    className="kassa-input mt-1.5 tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="pass-cap"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    Max per visit (NOID)
-                  </label>
-                  <input
-                    id="pass-cap"
-                    type="number"
-                    min="0.1"
-                    step="0.5"
-                    required
-                    value={perVisitCapNoid}
-                    onChange={(e) => setPerVisitCapNoid(e.target.value)}
-                    className="kassa-input mt-1.5 tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="pass-visits"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    Max visits
-                  </label>
-                  <input
-                    id="pass-visits"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    value={maxVisits}
-                    onChange={(e) => setMaxVisits(e.target.value)}
-                    className="kassa-input mt-1.5 tabular-nums"
-                  />
-                </div>
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="escrow-buyer"
+                  className="text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  {activeMeta.buyerLabel}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setBuyerWallet(SAMPLE_BUYER_ADDRESS)}
+                  className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+                >
+                  Sample address
+                </button>
               </div>
-            ) : null}
+              <input
+                id="escrow-buyer"
+                type="text"
+                required
+                value={buyerWallet}
+                onChange={(e) => setBuyerWallet(e.target.value)}
+                placeholder="Paste buyer o1... address"
+                className="app-input mt-1.5 font-mono text-xs"
+              />
+              <p className="mt-1 text-xs text-[var(--color-muted)]">
+                Confirms delivery early or recovers funds at expiry.
+              </p>
+            </div>
+          </div>
 
-            {selectedId === 'kassa_milestone' ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="milestone-amount"
-                    className="block text-sm font-medium text-[var(--color-ink-2)]"
-                  >
-                    Payout per milestone (NOID)
-                  </label>
-                  <input
-                    id="milestone-amount"
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    required
-                    value={trancheNoid}
-                    onChange={(e) => setTrancheNoid(e.target.value)}
-                    className="kassa-input mt-1.5 tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-ink-2)]">
-                    Cooldown between payouts
-                  </p>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    {[1, 3, 7].map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setCooldownDays(d)}
-                        className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                          cooldownDays === d
-                            ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                            : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                        }`}
-                      >
-                        {d} {d === 1 ? 'day' : 'days'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Expiry Window + Max Fee */}
+          {selectedId === 'kassa_pass' ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <p className="text-sm font-medium text-[var(--color-ink-2)]">
-                  Auto-refund window
+              <div>
+                <label
+                  htmlFor="pass-budget"
+                  className="block text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  Total pass budget (NOID)
+                </label>
+                <input
+                  id="pass-budget"
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  required
+                  value={passBudgetNoid}
+                  onChange={(e) => setPassBudgetNoid(e.target.value)}
+                  className="app-input mt-1.5 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="pass-cap"
+                  className="block text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  Max per visit (NOID)
+                </label>
+                <input
+                  id="pass-cap"
+                  type="number"
+                  min="0.1"
+                  step="0.5"
+                  required
+                  value={perVisitCapNoid}
+                  onChange={(e) => setPerVisitCapNoid(e.target.value)}
+                  className="app-input mt-1.5 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="pass-visits"
+                  className="block text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  Max visits
+                </label>
+                <input
+                  id="pass-visits"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={maxVisits}
+                  onChange={(e) => setMaxVisits(e.target.value)}
+                  className="app-input mt-1.5 tabular-nums"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {selectedId === 'kassa_milestone' ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="milestone-amount"
+                  className="block text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  Payout per milestone (NOID)
+                </label>
+                <input
+                  id="milestone-amount"
+                  type="number"
+                  min="0.5"
+                  step="0.5"
+                  required
+                  value={trancheNoid}
+                  onChange={(e) => setTrancheNoid(e.target.value)}
+                  className="app-input mt-1.5 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <p className="text-xs font-medium text-[var(--color-ink-2)]">
+                  Cooldown between payouts
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
-                  {dayOptions.map((d) => (
+                  {[1, 3, 7].map((d) => (
                     <button
                       key={d}
                       type="button"
-                      onClick={() => setExpiryDays(d)}
+                      onClick={() => setCooldownDays(d)}
                       className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                        expiryDays === d
-                          ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
+                        cooldownDays === d
+                          ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
                           : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
                       }`}
                     >
-                      {d} days
+                      {d} {d === 1 ? 'day' : 'days'}
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-xs tabular-nums text-[var(--color-muted)]">
-                  Refund opens around Mainnet block #{expiryBlock.toLocaleString()}.
-                </p>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="escrow-fee"
-                  className="block text-sm font-medium text-[var(--color-ink-2)]"
-                >
-                  Max fee (NOID)
-                </label>
-                <input
-                  id="escrow-fee"
-                  type="number"
-                  min="0.01"
-                  step="0.1"
-                  required
-                  value={maxFeeNoid}
-                  onChange={(e) => setMaxFeeNoid(e.target.value)}
-                  className="kassa-input mt-1.5 tabular-nums"
-                />
               </div>
             </div>
+          ) : null}
 
-            {/* Plain-English Guarantees */}
-            <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4">
-              <p className="text-xs font-semibold text-[var(--color-muted)]">
-                Built-in protection
-              </p>
-              <ul className="mt-2.5 space-y-2">
-                {activeMeta.guarantees.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-sm text-[var(--color-ink-2)]">
-                    <CheckCircle2
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <p className="text-xs font-medium text-[var(--color-ink-2)]">Auto-refund window</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {dayOptions.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setExpiryDays(d)}
+                    className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                      expiryDays === d
+                        ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+                        : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
+                    }`}
+                  >
+                    {d} days
+                  </button>
                 ))}
-              </ul>
-            </div>
-
-            {savedNotice ? <div className="dusk-alert-success">{savedNotice}</div> : null}
-            {error ? <div className="dusk-alert-error">{error}</div> : null}
-
-            <button type="submit" disabled={compiling} className="btn btn--primary w-full">
-              {compiling ? 'Verifying rule…' : 'Create & verify rule'}
-            </button>
-          </form>
-
-          {/* 3. Optional Collapsible Technical Proof Drawer (For Developers & Judges) */}
-          <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-6 py-4 sm:px-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setProofOpen((v) => !v)}
-                aria-expanded={proofOpen}
-                className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-accent-deep)]"
-              >
-                <span>Technical proof details</span>
-                {proofOpen ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-
-              {activeTemplate ? (
-                <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                  Pruv ABI 3 ({activeTemplate.instructionCount}/{activeTemplate.maxInstructions}{' '}
-                  ops, Z3 verified)
-                </span>
-              ) : null}
-            </div>
-
-            {proofOpen && result ? (
-              <div className="mt-4 space-y-4 border-t border-[var(--color-rule)] pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[var(--color-ink)]">
-                      {result.verifySummary}
-                    </p>
-                    <p className="mt-0.5 truncate font-mono text-xs text-[var(--color-muted)]">
-                      SHA-256: {result.artifactDigest}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadFile(`${result.templateId}.smt2`, result.smt2Proof, 'text/plain')
-                      }
-                      className="btn btn--quiet"
-                    >
-                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                      .smt2 Proof
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadFile(
-                          `${result.templateId}.json`,
-                          JSON.stringify(result.compiledProgram, null, 2),
-                          'application/json'
-                        )
-                      }
-                      className="btn btn--quiet"
-                    >
-                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                      ABI 3 JSON
-                    </button>
-                  </div>
-                </div>
-
-                <div className="dusk-tabs" role="tablist" aria-label="Proof artifacts">
-                  {(
-                    [
-                      ['source', 'Pruv source'],
-                      ['compiled', 'ABI 3 JSON'],
-                      ['smt2', 'Z3 SMT-LIB2'],
-                      ['cli', 'Node CLI'],
-                    ] as const
-                  ).map(([tab, label]) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      role="tab"
-                      aria-selected={viewTab === tab}
-                      onClick={() => setViewTab(tab)}
-                      className="dusk-tab"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {viewTab === 'source' ? (
-                  <pre className="dusk-code dusk-pane-fade max-h-[360px]">{result.sourceCode}</pre>
-                ) : null}
-
-                {viewTab === 'compiled' ? (
-                  <pre className="dusk-code dusk-pane-fade max-h-[360px]">
-                    {JSON.stringify(result.compiledProgram, null, 2)}
-                  </pre>
-                ) : null}
-
-                {viewTab === 'smt2' ? (
-                  <pre className="dusk-code dusk-pane-fade max-h-[360px]">{result.smt2Proof}</pre>
-                ) : null}
-
-                {viewTab === 'cli' ? (
-                  <div className="dusk-code dusk-pane-fade space-y-1.5">
-                    {result.cliWorkflow.map((line) => (
-                      <p key={line} className="break-all">
-                        $ {line}
-                      </p>
-                    ))}
-                  </div>
-                ) : null}
               </div>
+              <p className="mt-1.5 text-xs tabular-nums text-[var(--color-muted)]">
+                Refund opens around Mainnet block #{expiryBlock.toLocaleString()}.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="escrow-fee"
+                className="block text-xs font-medium text-[var(--color-ink-2)]"
+              >
+                Max fee (NOID)
+              </label>
+              <input
+                id="escrow-fee"
+                type="number"
+                min="0.01"
+                step="0.1"
+                required
+                value={maxFeeNoid}
+                onChange={(e) => setMaxFeeNoid(e.target.value)}
+                className="app-input mt-1.5 tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4">
+            <p className="text-xs font-semibold text-[var(--color-ink)]">Built-in protection</p>
+            <ul className="mt-2 space-y-1.5">
+              {activeMeta.guarantees.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-xs text-[var(--color-ink-2)]">
+                  <CheckCircle2
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-success)]"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {savedNotice ? <div className="dusk-alert-success">{savedNotice}</div> : null}
+          {error ? <div className="dusk-alert-error">{error}</div> : null}
+
+          <button type="submit" disabled={compiling} className="btn btn--primary w-full">
+            {compiling ? 'Verifying rule…' : 'Create & verify rule'}
+          </button>
+        </form>
+
+        {/* Collapsible Technical Proof Footer */}
+        <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setProofOpen((v) => !v)}
+              aria-expanded={proofOpen}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
+            >
+              <span>Technical proof details</span>
+              {proofOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+
+            {activeTemplate ? (
+              <span className="text-xs tabular-nums text-[var(--color-muted)]">
+                Pruv ABI 3 ({activeTemplate.instructionCount}/{activeTemplate.maxInstructions} ops,
+                Z3 verified)
+              </span>
             ) : null}
           </div>
-        </section>
-      </div>
+
+          {proofOpen && result ? (
+            <div className="mt-4 space-y-4 border-t border-[var(--color-rule)] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--color-ink)]">
+                    {result.verifySummary}
+                  </p>
+                  <p className="mt-0.5 truncate font-mono text-xs text-[var(--color-muted)]">
+                    SHA-256: {result.artifactDigest}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadFile(`${result.templateId}.smt2`, result.smt2Proof, 'text/plain')
+                    }
+                    className="btn btn--quiet"
+                  >
+                    <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                    .smt2 Proof
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadFile(
+                        `${result.templateId}.json`,
+                        JSON.stringify(result.compiledProgram, null, 2),
+                        'application/json'
+                      )
+                    }
+                    className="btn btn--quiet"
+                  >
+                    <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                    ABI 3 JSON
+                  </button>
+                </div>
+              </div>
+
+              <div className="dusk-tabs" role="tablist" aria-label="Proof artifacts">
+                {(
+                  [
+                    ['source', 'Pruv source'],
+                    ['compiled', 'ABI 3 JSON'],
+                    ['smt2', 'Z3 SMT-LIB2'],
+                    ['cli', 'Node CLI'],
+                  ] as const
+                ).map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={viewTab === tab}
+                    onClick={() => setViewTab(tab)}
+                    className="dusk-tab"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {viewTab === 'source' ? (
+                <pre className="dusk-code dusk-pane-fade max-h-[340px]">{result.sourceCode}</pre>
+              ) : null}
+
+              {viewTab === 'compiled' ? (
+                <pre className="dusk-code dusk-pane-fade max-h-[340px]">
+                  {JSON.stringify(result.compiledProgram, null, 2)}
+                </pre>
+              ) : null}
+
+              {viewTab === 'smt2' ? (
+                <pre className="dusk-code dusk-pane-fade max-h-[340px]">{result.smt2Proof}</pre>
+              ) : null}
+
+              {viewTab === 'cli' ? (
+                <div className="dusk-code dusk-pane-fade space-y-1.5">
+                  {result.cliWorkflow.map((line) => (
+                    <p key={line} className="break-all">
+                      $ {line}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

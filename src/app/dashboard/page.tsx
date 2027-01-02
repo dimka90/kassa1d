@@ -75,8 +75,8 @@ function DashboardWorkspace() {
     : 'Today';
 
   return (
-    <div className="kassa-container pt-6 pb-16">
-      <div className="mx-auto max-w-[920px] space-y-5">
+    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
+      <div className="space-y-5">
         {/* 1. Calm Elevated Balance Card + Crisp Hairline Info Rows */}
         <section className="dash-card">
           <div className="dash-balance-hero">

@@ -9,7 +9,6 @@ import {
   ExternalLink,
   FileUp,
   ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
 
 interface VerifyResult {
@@ -139,170 +138,155 @@ export default function VerifyPage() {
   }
 
   return (
-    <div className="kassa-container pt-6 pb-16">
-      <div className="mx-auto max-w-[920px] space-y-5">
-        <section className="dash-card">
-          <div className="dash-balance-hero border-b border-[var(--color-rule)]">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="max-w-xl">
-                <h1 className="!text-2xl font-bold tracking-tight text-[var(--color-ink)] sm:!text-3xl">
-                  Verify a payment or receipt
-                </h1>
-                <p className="mt-2 text-sm text-[var(--color-muted)]">
-                  Check any Kassa1d receipt, Parano1d transaction ID, or offline contract proof.
-                </p>
+    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+            Verify Receipt
+          </h1>
+          <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
+            Check any Kassa1d receipt, Parano1d transaction ID, or offline contract proof.
+          </p>
+        </div>
+
+        <label className="btn btn--quiet cursor-pointer">
+          <FileUp aria-hidden="true" className="h-4 w-4" />
+          Upload file
+          <input
+            type="file"
+            accept=".json,.receipt,.hex,.txt"
+            className="visually-hidden"
+            onChange={(e) => handleFileUpload(e.target.files?.[0] || null)}
+          />
+        </label>
+      </div>
+
+      <section className="dash-card mt-5 p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="verify-payload"
+            className="text-xs font-medium text-[var(--color-ink-2)]"
+          >
+            Receipt JSON, proof hex, or Parano1d txid
+          </label>
+          {input ? (
+            <button
+              type="button"
+              onClick={() => {
+                setInput('');
+                setResult(null);
+                setError('');
+              }}
+              className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+
+        <textarea
+          id="verify-payload"
+          name="payload"
+          rows={6}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Paste a Parano1d transaction ID, a Kassa1d receipt JSON, or a contract proof…"
+          className="app-input font-mono text-xs"
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => runVerify()}
+            disabled={verifying || !input.trim()}
+            className="btn btn--primary"
+          >
+            {verifying ? 'Checking…' : 'Verify proof'}
+          </button>
+
+          <button type="button" onClick={loadSampleReceipt} className="btn btn--quiet">
+            Sample receipt
+          </button>
+
+          <button type="button" onClick={loadSampleOpening} className="btn btn--quiet">
+            Sample offline proof
+          </button>
+        </div>
+
+        <p className="text-xs text-[var(--color-muted)]">
+          Edit any character inside a sample receipt and re-verify to test instant tamper rejection.
+        </p>
+
+        {error ? <div className="dusk-alert-error">{error}</div> : null}
+
+        {result ? (
+          <div className="dusk-pane-fade space-y-4 border-t border-[var(--color-rule)] pt-4">
+            <div
+              className={
+                result.valid
+                  ? 'dusk-alert-success'
+                  : result.verificationScope === 'structural-integrity-only'
+                    ? 'dusk-alert-warn'
+                    : 'dusk-alert-error'
+              }
+            >
+              <div className="flex items-start gap-2.5">
+                {result.valid ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : result.verificationScope === 'structural-integrity-only' ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">
+                    {result.valid
+                      ? 'Proof verified'
+                      : result.verificationScope === 'structural-integrity-only'
+                        ? 'Receipt intact (not yet settled on Mainnet)'
+                        : 'Invalid or tampered proof'}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--color-ink)]">{result.summary}</p>
+                </div>
               </div>
-
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-rule)] bg-[var(--color-paper)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-2)] whitespace-nowrap">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Instant check
-              </span>
             </div>
-          </div>
 
-          <div className="space-y-5 p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label
-                htmlFor="verify-payload"
-                className="text-sm font-semibold text-[var(--color-ink)]"
+              <button
+                type="button"
+                onClick={() => setDetailsOpen((v) => !v)}
+                aria-expanded={detailsOpen}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
               >
-                Receipt, proof, or transaction ID
-              </label>
+                <span>Decoded proof fields</span>
+                {detailsOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
 
-              <label className="btn btn--quiet cursor-pointer">
-                <FileUp aria-hidden="true" className="h-4 w-4" />
-                Upload file
-                <input
-                  type="file"
-                  accept=".json,.receipt,.hex,.txt"
-                  className="visually-hidden"
-                  onChange={(e) => handleFileUpload(e.target.files?.[0] || null)}
-                />
-              </label>
-            </div>
-
-            <textarea
-              id="verify-payload"
-              name="payload"
-              rows={7}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Paste a Parano1d transaction ID, a Kassa1d receipt JSON, or a contract proof…"
-              className="kassa-input font-mono text-xs"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => runVerify()}
-                  disabled={verifying || !input.trim()}
-                  className="btn btn--primary"
+              {result.explorerUrl ? (
+                <a
+                  href={result.explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] no-underline hover:underline"
                 >
-                  {verifying ? 'Checking…' : 'Verify proof'}
-                </button>
-
-                <button type="button" onClick={loadSampleReceipt} className="btn btn--quiet">
-                  Sample receipt
-                </button>
-
-                <button type="button" onClick={loadSampleOpening} className="btn btn--quiet">
-                  Sample offline proof
-                </button>
-              </div>
-
-              {input ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInput('');
-                    setResult(null);
-                    setError('');
-                  }}
-                  className="text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
-                >
-                  Clear
-                </button>
+                  View on NoidExplorer
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                </a>
               ) : null}
             </div>
 
-            <p className="text-xs text-[var(--color-muted)]">
-              Tip: change any single character in a sample receipt and check again to see instant
-              tamper detection.
-            </p>
-
-            {error ? <div className="dusk-alert-error">{error}</div> : null}
-
-            {result ? (
-              <div className="dusk-pane-fade space-y-4 border-t border-[var(--color-rule)] pt-5">
-                <div
-                  className={
-                    result.valid
-                      ? 'dusk-alert-success'
-                      : result.verificationScope === 'structural-integrity-only'
-                        ? 'dusk-alert-warn'
-                        : 'dusk-alert-error'
-                  }
-                >
-                  <div className="flex items-start gap-3">
-                    {result.valid ? (
-                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    ) : result.verificationScope === 'structural-integrity-only' ? (
-                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">
-                        {result.valid
-                          ? 'Proof verified'
-                          : result.verificationScope === 'structural-integrity-only'
-                            ? 'Receipt intact (not yet settled on Mainnet)'
-                            : 'Invalid or tampered proof'}
-                      </p>
-                      <p className="mt-1 text-sm text-[var(--color-ink)]">{result.summary}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setDetailsOpen((v) => !v)}
-                    aria-expanded={detailsOpen}
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-accent-deep)]"
-                  >
-                    <span>Decoded proof fields</span>
-                    {detailsOpen ? (
-                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-
-                  {result.explorerUrl ? (
-                    <a
-                      href={result.explorerUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-accent-deep)] no-underline hover:underline"
-                    >
-                      View on NoidExplorer
-                      <ExternalLink aria-hidden="true" className="h-4 w-4" />
-                    </a>
-                  ) : null}
-                </div>
-
-                {detailsOpen ? (
-                  <pre className="dusk-code max-h-[360px]">
-                    {JSON.stringify(result.details, null, 2)}
-                  </pre>
-                ) : null}
-              </div>
+            {detailsOpen ? (
+              <pre className="dusk-code max-h-[340px]">
+                {JSON.stringify(result.details, null, 2)}
+              </pre>
             ) : null}
           </div>
-        </section>
-      </div>
+        ) : null}
+      </section>
     </div>
   );
 }

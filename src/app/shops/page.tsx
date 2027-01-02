@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -125,21 +124,14 @@ function ShopsWorkspace() {
   }
 
   return (
-    <div className="kassa-container pt-6 pb-16">
-      <div className="mx-auto max-w-[920px] space-y-5">
+    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
+      <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-muted)] no-underline hover:text-[var(--color-ink)]"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to dashboard
-            </Link>
-            <h1 className="mt-2 !text-3xl font-bold tracking-tight text-[var(--color-ink)]">
+            <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
               My Shops
             </h1>
-            <p className="mt-1 text-sm text-[var(--color-muted)]">
+            <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
               Every storefront settles automatically to {shortParano1dAddress(walletAddress, 5)}.
             </p>
           </div>

@@ -68,47 +68,164 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
   const isReference = authority === REFERENCE_AUTHORITY;
 
   return (
-    <div className="kassa-container pt-6 pb-16">
-      <div className="mx-auto max-w-[920px] space-y-5">
-        <section className="dash-card">
-          {/* Clean White Treasury Header */}
-          <div className="dash-balance-hero">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm font-medium text-[var(--color-muted)]">
-                Post-quantum treasury · Base Sepolia
-              </p>
+    <div className="mx-auto max-w-[820px] px-5 py-7 sm:px-8 sm:py-9">
+      {/* Compact Nogah Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="!text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:!text-2xl">
+            PQ Vault
+          </h1>
+          <p className="mt-1 text-xs text-[var(--color-muted)] sm:text-sm">
+            Post-quantum Base Sepolia treasury controlled directly by your Parano1d wallet.
+          </p>
+        </div>
 
-              {vault ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  {vault.isDeployed ? 'Deployed on-chain' : 'Ready to fund'}
-                </span>
-              ) : null}
+        {vault ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-success-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-success)] whitespace-nowrap">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {vault.isDeployed ? 'Deployed on-chain' : 'Ready to fund'}
+          </span>
+        ) : null}
+      </div>
+
+      {/* Segmented Source Groove + Slot Switcher */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="kassa-groove" role="tablist" aria-label="Vault owner">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isOwnWallet}
+            onClick={() => {
+              if (!account?.walletAddress) return;
+              setAuthority(account.walletAddress);
+              setIndex('0');
+              void runLookup(account.walletAddress, '0');
+            }}
+            className="kassa-groove-item"
+          >
+            My wallet
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isReference}
+            onClick={() => {
+              setAuthority(REFERENCE_AUTHORITY);
+              setIndex('0');
+              void runLookup(REFERENCE_AUTHORITY, '0');
+            }}
+            className="kassa-groove-item"
+          >
+            Live reference vault
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-[var(--color-muted)]">Slot</span>
+          {['0', '1', '2'].map((slot) => (
+            <button
+              key={slot}
+              type="button"
+              onClick={() => {
+                setIndex(slot);
+                void runLookup(authority, slot);
+              }}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition cursor-pointer ${
+                index === slot
+                  ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+                  : 'border-[var(--color-rule)] bg-[var(--color-light)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
+              }`}
+            >
+              #{slot}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Treasury Card */}
+      <section className="dash-card mt-5">
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs text-[var(--color-muted)]">Treasury balance · Base Sepolia</p>
+              <p className="font-editorial mt-1.5 flex items-baseline gap-2 text-3xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:text-4xl">
+                {loading ? (
+                  'Syncing…'
+                ) : vault ? (
+                  <>
+                    <span>{vault.usdcBalance}</span>
+                    <span className="text-lg font-semibold tracking-normal text-[var(--color-muted)]">
+                      USDC
+                    </span>
+                  </>
+                ) : (
+                  'Syncing…'
+                )}
+              </p>
+              <p className="mt-1 text-xs font-medium tabular-nums text-[var(--color-muted)]">
+                {loading ? 'Querying Base Sepolia…' : vault ? `${vault.ethBalance} ETH` : ''}
+              </p>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h1 className="font-editorial flex items-baseline gap-2 !text-4xl font-bold tracking-tight tabular-nums text-[var(--color-ink)] sm:!text-5xl">
-                  {loading ? (
-                    'Syncing…'
-                  ) : vault ? (
-                    <>
-                      <span>{vault.usdcBalance}</span>
-                      <span className="text-2xl font-semibold tracking-normal text-[var(--color-muted)] sm:text-3xl">
-                        USDC
-                      </span>
-                    </>
+            {vault ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(vault.vaultAddress);
+                    setCopiedVault(true);
+                    setTimeout(() => setCopiedVault(false), 1800);
+                  }}
+                  className="dash-hero-chip"
+                >
+                  <span>{shortHex(vault.vaultAddress)}</span>
+                  {copiedVault ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--color-success)]" aria-hidden="true" />
                   ) : (
-                    'Syncing…'
+                    <Copy className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
                   )}
-                </h1>
-                <p className="mt-2.5 text-sm font-semibold tabular-nums text-[var(--color-muted)]">
-                  {loading ? 'Querying Base Sepolia…' : vault ? `${vault.ethBalance} ETH` : 'Base Sepolia testnet'}
-                </p>
-              </div>
+                </button>
 
-              {vault ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={vault.basescanVaultUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="dash-hero-chip no-underline"
+                >
+                  <span>BaseScan</span>
+                  <ExternalLink className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+                </a>
+              </div>
+            ) : null}
+          </div>
+
+          {error ? <div className="dusk-alert-error mt-4">{error}</div> : null}
+
+          {vault ? (
+            <div className="mt-5 flex flex-col items-start gap-5 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:flex-row sm:items-center">
+              <QrCodeBox value={vault.vaultAddress} size={124} label="Vault deposit QR" />
+
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div>
+                  <p className="text-xs font-medium text-[var(--color-muted)]">
+                    Deposit address (Base Sepolia)
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs text-[var(--color-ink)] break-all">
+                    {vault.vaultAddress}
+                  </p>
+                </div>
+
+                <p className="text-xs text-[var(--color-muted)]">
+                  Derived from{' '}
+                  <span className="font-medium text-[var(--color-ink)]">
+                    {authority.startsWith('o1')
+                      ? shortParano1dAddress(authority, 5)
+                      : shortHex(authority)}
+                  </span>{' '}
+                  with zero ECDSA admin keys.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -116,254 +233,125 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                       setCopiedVault(true);
                       setTimeout(() => setCopiedVault(false), 1800);
                     }}
-                    className="dash-hero-chip"
+                    className="btn btn--primary"
                   >
-                    <span>{shortHex(vault.vaultAddress)}</span>
-                    {copiedVault ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-                    )}
+                    {copiedVault ? 'Copied address' : 'Copy address'}
                   </button>
 
-                  <a
-                    href={vault.basescanVaultUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="dash-hero-chip no-underline"
+                  <button
+                    type="button"
+                    onClick={() => setCustomOpen((v) => !v)}
+                    className="btn btn--quiet"
                   >
-                    <span>BaseScan</span>
-                    <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-                  </a>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Source & Vault Slot Bar */}
-          <div className="dash-info-row flex-wrap">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!account?.walletAddress) return;
-                  setAuthority(account.walletAddress);
-                  setIndex('0');
-                  void runLookup(account.walletAddress, '0');
-                }}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                  isOwnWallet
-                    ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                    : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                }`}
-              >
-                My wallet
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthority(REFERENCE_AUTHORITY);
-                  setIndex('0');
-                  void runLookup(REFERENCE_AUTHORITY, '0');
-                }}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                  isReference
-                    ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                    : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                }`}
-              >
-                Live reference vault
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--color-muted)]">Vault slot</span>
-              {['0', '1', '2'].map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => {
-                    setIndex(slot);
-                    void runLookup(authority, slot);
-                  }}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition cursor-pointer ${
-                    index === slot
-                      ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent-deep)]'
-                      : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
-                  }`}
-                >
-                  #{slot}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Main Receive & Deposit Panel */}
-          <div className="p-6 sm:p-7 space-y-5">
-            {error ? <div className="dusk-alert-error">{error}</div> : null}
-
-            {vault ? (
-              <div className="flex flex-col items-start gap-6 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-5 sm:flex-row sm:items-center">
-                <QrCodeBox value={vault.vaultAddress} size={136} label="Vault deposit QR" />
-
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div>
-                    <p className="text-xs font-medium text-[var(--color-muted)]">
-                      Deterministic Base Sepolia vault address
-                    </p>
-                    <p className="mt-1 font-mono text-xs text-[var(--color-ink)] break-all">
-                      {vault.vaultAddress}
-                    </p>
-                  </div>
-
-                  <p className="text-sm text-[var(--color-muted)]">
-                    Derived directly from{' '}
-                    <span className="font-medium text-[var(--color-ink)]">
-                      {authority.startsWith('o1')
-                        ? shortParano1dAddress(authority, 5)
-                        : shortHex(authority)}
-                    </span>{' '}
-                    with zero ECDSA admin keys. Send Base Sepolia USDC or ETH here to fund this
-                    treasury.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(vault.vaultAddress);
-                        setCopiedVault(true);
-                        setTimeout(() => setCopiedVault(false), 1800);
-                      }}
-                      className="btn btn--primary"
-                    >
-                      {copiedVault ? 'Copied address' : 'Copy vault address'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setCustomOpen((v) => !v)}
-                      className="btn btn--quiet"
-                    >
-                      Custom address
-                    </button>
-                  </div>
+                    Custom address
+                  </button>
                 </div>
               </div>
-            ) : (
-              <p className="py-6 text-sm text-[var(--color-muted)]">
-                Loading your Base Sepolia treasury…
-              </p>
-            )}
-
-            {customOpen ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void runLookup();
-                }}
-                className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:grid-cols-4"
-              >
-                <div className="sm:col-span-3">
-                  <label
-                    htmlFor="vault-authority"
-                    className="block text-xs font-medium text-[var(--color-ink-2)]"
-                  >
-                    Parano1d o1… wallet or 32-byte 0x hash
-                  </label>
-                  <input
-                    id="vault-authority"
-                    type="text"
-                    value={authority}
-                    onChange={(e) => setAuthority(e.target.value)}
-                    className="kassa-input mt-1.5 font-mono text-xs"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="btn btn--primary w-full"
-                  >
-                    {loading ? 'Checking…' : 'Look up'}
-                  </button>
-                </div>
-              </form>
-            ) : null}
-          </div>
-
-          {/* Collapsible On-Chain Technical Details */}
-          <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-6 py-4 sm:px-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setDetailsOpen((v) => !v)}
-                aria-expanded={detailsOpen}
-                className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-accent-deep)]"
-              >
-                <span>Contract details</span>
-                {detailsOpen ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-
-              {vault ? (
-                <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                  Base Sepolia (84532), {vault.verifierLiveBytes.toLocaleString()} B verifier
-                </span>
-              ) : null}
             </div>
+          ) : null}
 
-            {detailsOpen && vault ? (
-              <dl className="mt-4 divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] text-sm">
-                <div className="audit-pair-row">
-                  <dt className="text-[var(--color-muted)]">32-byte authority</dt>
-                  <dd className="font-mono text-xs text-[var(--color-ink)] break-all">
-                    {vault.authorityHex}
-                  </dd>
-                </div>
-                <div className="audit-pair-row">
-                  <dt className="text-[var(--color-muted)]">Parano1dFactory</dt>
-                  <dd className="font-mono text-xs break-all text-[var(--color-accent-deep)]">
-                    <a
-                      href={vault.basescanFactoryUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1"
-                    >
-                      {vault.factoryAddress}
-                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                    </a>
-                  </dd>
-                </div>
-                <div className="audit-pair-row">
-                  <dt className="text-[var(--color-muted)]">Immutable VVerifier</dt>
-                  <dd className="font-mono text-xs break-all text-[var(--color-accent-deep)]">
-                    <a
-                      href={vault.basescanVerifierUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1"
-                    >
-                      {vault.verifierAddress}
-                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                    </a>
-                  </dd>
-                </div>
-                <div className="audit-pair-row">
-                  <dt className="text-[var(--color-muted)]">Parameters hash</dt>
-                  <dd className="font-mono text-xs text-[var(--color-muted)] break-all">
-                    {vault.parametersHash}
-                  </dd>
-                </div>
-              </dl>
+          {customOpen ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runLookup();
+              }}
+              className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 sm:grid-cols-4"
+            >
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor="vault-authority"
+                  className="block text-xs font-medium text-[var(--color-ink-2)]"
+                >
+                  Parano1d o1… wallet or 32-byte 0x hash
+                </label>
+                <input
+                  id="vault-authority"
+                  type="text"
+                  value={authority}
+                  onChange={(e) => setAuthority(e.target.value)}
+                  className="app-input mt-1.5 font-mono text-xs"
+                />
+              </div>
+              <div className="flex items-end">
+                <button type="submit" disabled={loading} className="btn btn--primary w-full">
+                  {loading ? 'Checking…' : 'Look up'}
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </div>
+
+        {/* Collapsible Technical Footer */}
+        <div className="border-t border-[var(--color-rule)] bg-[var(--color-paper)] px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((v) => !v)}
+              aria-expanded={detailsOpen}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-ink-2)] cursor-pointer hover:text-[var(--color-ink)]"
+            >
+              <span>Contract details</span>
+              {detailsOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+
+            {vault ? (
+              <span className="text-xs tabular-nums text-[var(--color-muted)]">
+                Base Sepolia (84532), {vault.verifierLiveBytes.toLocaleString()} B verifier
+              </span>
             ) : null}
           </div>
-        </section>
-      </div>
+
+          {detailsOpen && vault ? (
+            <dl className="mt-4 divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] text-sm">
+              <div className="audit-pair-row">
+                <dt className="text-[var(--color-muted)]">32-byte authority</dt>
+                <dd className="font-mono text-xs text-[var(--color-ink)] break-all">
+                  {vault.authorityHex}
+                </dd>
+              </div>
+              <div className="audit-pair-row">
+                <dt className="text-[var(--color-muted)]">Parano1dFactory</dt>
+                <dd className="font-mono text-xs break-all text-[var(--color-ink)]">
+                  <a
+                    href={vault.basescanFactoryUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1"
+                  >
+                    {vault.factoryAddress}
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                </dd>
+              </div>
+              <div className="audit-pair-row">
+                <dt className="text-[var(--color-muted)]">Immutable VVerifier</dt>
+                <dd className="font-mono text-xs break-all text-[var(--color-ink)]">
+                  <a
+                    href={vault.basescanVerifierUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1"
+                  >
+                    {vault.verifierAddress}
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                </dd>
+              </div>
+              <div className="audit-pair-row">
+                <dt className="text-[var(--color-muted)]">Parameters hash</dt>
+                <dd className="font-mono text-xs text-[var(--color-muted)] break-all">
+                  {vault.parametersHash}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }
