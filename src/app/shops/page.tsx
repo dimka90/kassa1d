@@ -300,7 +300,7 @@ function ShopsWorkspace() {
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
                   placeholder="e.g. Kola Coffee Roasters"
-                  className="dusk-input mt-1.5"
+                  className="kassa-input mt-1.5"
                 />
               </div>
 
@@ -318,7 +318,7 @@ function ShopsWorkspace() {
                     required
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="dusk-input mt-1.5"
+                    className="kassa-input mt-1.5"
                   />
                 </div>
                 <div>
@@ -334,7 +334,7 @@ function ShopsWorkspace() {
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="dusk-input mt-1.5"
+                    className="kassa-input mt-1.5"
                   />
                 </div>
               </div>
@@ -353,7 +353,7 @@ function ShopsWorkspace() {
                     required
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
-                    className="dusk-input mt-1.5"
+                    className="kassa-input mt-1.5"
                   />
                 </div>
                 <div>
@@ -371,7 +371,7 @@ function ShopsWorkspace() {
                     required
                     value={productPrice}
                     onChange={(e) => setProductPrice(e.target.value)}
-                    className="dusk-input mt-1.5 tabular-nums"
+                    className="kassa-input mt-1.5 tabular-nums"
                   />
                 </div>
               </div>
@@ -388,7 +388,7 @@ function ShopsWorkspace() {
                     id="escrow-template"
                     value={escrowTemplate}
                     onChange={(e) => setEscrowTemplate(e.target.value)}
-                    className="dusk-input appearance-none pr-10"
+                    className="kassa-input appearance-none pr-10"
                   >
                     <option value="kassa_escrow">Delivery escrow with timeout refund</option>
                     <option value="receipt_gate">Receipt-gated digital pass</option>
@@ -414,7 +414,7 @@ function ShopsWorkspace() {
                   required
                   value={productDesc}
                   onChange={(e) => setProductDesc(e.target.value)}
-                  className="dusk-input mt-1.5"
+                  className="kassa-input mt-1.5"
                 />
               </div>
 
