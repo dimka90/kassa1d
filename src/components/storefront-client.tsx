@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
+  CheckCircle2,
   ChevronDown,
   Copy,
   Download,
+  Loader2,
   Package,
   QrCode,
   X,
@@ -64,7 +67,11 @@ interface InlineQuote {
 interface StorefrontClientProps {
   shop: StorefrontShop;
   initialNoidUsd: number;
+  initialChains?: ChainSummary[];
+  initialTokens?: OneClickToken[];
 }
+
+const TOP_NETWORK_IDS = ['sol', 'base', 'eth', 'arb', 'btc'];
 
 function storeMonogram(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -73,30 +80,49 @@ function storeMonogram(name: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
-export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps) {
+export function StorefrontClient({
+  shop,
+  initialNoidUsd,
+  initialChains = [],
+  initialTokens = [],
+}: StorefrontClientProps) {
   const [noidUsd] = useState(initialNoidUsd);
 
-  // Live 39-chain registry for inline checkout
-  const [chains, setChains] = useState<ChainSummary[]>([]);
-  const [tokens, setTokens] = useState<OneClickToken[]>([]);
-  const [selectedChain, setSelectedChain] = useState('sol');
-  const [selectedAssetId, setSelectedAssetId] = useState('');
+  // Live 39-chain registry for inline checkout (server-hydrated for instant zero-flash render)
+  const [chains, setChains] = useState<ChainSummary[]>(initialChains);
+  const [tokens, setTokens] = useState<OneClickToken[]>(initialTokens);
+  const [selectedChain, setSelectedChain] = useState('base');
+  const [selectedAssetId, setSelectedAssetId] = useState(() => {
+    const baseTokens = initialTokens.filter((t) => t.blockchain === 'base');
+    const preferred =
+      baseTokens.find((t) => t.symbol === 'USDC') ||
+      baseTokens.find((t) => t.symbol === 'USDT') ||
+      baseTokens[0];
+    return preferred?.assetId || '';
+  });
   const [refundAddr, setRefundAddr] = useState('');
-  const [inlineQuoting, setInlineQuoting] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [liveDepositLoading, setLiveDepositLoading] = useState(false);
   const [inlineQuoteErr, setInlineQuoteErr] = useState('');
-  const [inlineQuote, setInlineQuote] = useState<InlineQuote | null>(null);
+  const [previewQuote, setPreviewQuote] = useState<InlineQuote | null>(null);
+  const [liveDeposit, setLiveDeposit] = useState<InlineQuote | null>(null);
+  const [swapStatus, setSwapStatus] = useState('');
 
-  // Checkout Modal State
+  // Checkout Modal State (Any chain comes FIRST)
   const [selectedProduct, setSelectedProduct] = useState<StorefrontProduct | null>(null);
-  const [payTab, setPayTab] = useState<'direct' | 'multichain'>('direct');
+  const [payTab, setPayTab] = useState<'multichain' | 'direct'>('multichain');
+  const [manualTxOpen, setManualTxOpen] = useState(false);
   const [txHash, setTxHash] = useState('');
   const [verifyingOrder, setVerifyingOrder] = useState(false);
   const [orderErr, setOrderErr] = useState('');
   const [verifiedReceipt, setVerifiedReceipt] = useState<Record<string, unknown> | null>(null);
+  const [directDetected, setDirectDetected] = useState(false);
   const [copiedStoreAddr, setCopiedStoreAddr] = useState(false);
   const [copiedCheckoutAddr, setCopiedCheckoutAddr] = useState(false);
+  const baselineUtxoCountRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (chains.length > 0 && tokens.length > 0) return;
     fetch('/api/multichain/tokens')
       .then((r) => r.json())
       .then((mcData) => {
@@ -108,7 +134,12 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
       .catch(() => {
         // Direct Parano1d NOID checkout remains available even if 1Click is unreachable
       });
-  }, []);
+  }, [chains.length, tokens.length]);
+
+  const topChains = useMemo(() => {
+    const byId = new Map(chains.map((c) => [c.id, c]));
+    return TOP_NETWORK_IDS.map((id) => byId.get(id)).filter(Boolean) as ChainSummary[];
+  }, [chains]);
 
   const chainTokens = useMemo(
     () => tokens.filter((t) => t.blockchain === selectedChain),
@@ -122,7 +153,9 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
       chainTokens.find((t) => t.symbol === 'USDT') ||
       chainTokens[0];
     setSelectedAssetId(preferred.assetId);
-    setInlineQuote(null);
+    setPreviewQuote(null);
+    setLiveDeposit(null);
+    setInlineQuoteErr('');
   }, [chainTokens]);
 
   const activeToken = useMemo(
@@ -139,9 +172,112 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
     return Number(targetUsd.toFixed(2));
   }, [selectedProduct, noidUsd, activeToken]);
 
-  async function requestInlineMultichainQuote(dry: boolean) {
+  // Automatic dry preview quote whenever product, chain, or token changes on Any Chain tab
+  useEffect(() => {
+    if (!selectedProduct || payTab !== 'multichain' || !selectedAssetId || liveDeposit) return;
+    let cancelled = false;
+    setQuoteLoading(true);
+    setInlineQuoteErr('');
+
+    fetch('/api/multichain/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        originAssetId: selectedAssetId,
+        amountIn: estimatedOriginAmount,
+        destinationParano1dAddress: shop.payoutAddress,
+        dry: true,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.ok && data.quote) {
+          setPreviewQuote(data.quote);
+        } else {
+          setPreviewQuote(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewQuote(null);
+      })
+      .finally(() => {
+        if (!cancelled) setQuoteLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProduct, payTab, selectedAssetId, estimatedOriginAmount, shop.payoutAddress, liveDeposit]);
+
+  // Live automatic payment watcher on Direct NOID tab (no manual txid paste needed)
+  useEffect(() => {
+    if (!selectedProduct || payTab !== 'direct' || directDetected || verifiedReceipt) return;
+    let cancelled = false;
+    baselineUtxoCountRef.current = null;
+
+    async function pollBalance() {
+      try {
+        const res = await fetch(
+          `/api/parano1d/address?address=${encodeURIComponent(shop.payoutAddress)}`
+        );
+        const data = await res.json();
+        if (cancelled || !res.ok || !data?.ok || !data.snapshot) return;
+        const count = Number(data.snapshot.utxoCount || 0);
+        if (baselineUtxoCountRef.current === null) {
+          baselineUtxoCountRef.current = count;
+        } else if (count > baselineUtxoCountRef.current) {
+          setDirectDetected(true);
+        }
+      } catch {
+        // Ignore transient network hiccups while polling
+      }
+    }
+
+    void pollBalance();
+    const timer = window.setInterval(() => void pollBalance(), 6000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedProduct, payTab, shop.payoutAddress, directDetected, verifiedReceipt]);
+
+  // Live automatic status polling when a multi-chain deposit address is active
+  useEffect(() => {
+    if (!liveDeposit?.depositAddress) return;
+    let cancelled = false;
+    const addr = liveDeposit.depositAddress;
+
+    async function pollStatus() {
+      try {
+        const res = await fetch(
+          `/api/multichain/quote?depositAddress=${encodeURIComponent(addr)}`
+        );
+        const data = await res.json();
+        if (!cancelled && data?.ok && data.status?.status) {
+          setSwapStatus(String(data.status.status));
+        }
+      } catch {
+        // Keep polling cleanly
+      }
+    }
+
+    void pollStatus();
+    const timer = window.setInterval(() => void pollStatus(), 6000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [liveDeposit?.depositAddress]);
+
+  async function requestLiveDepositAddress(e: React.FormEvent) {
+    e.preventDefault();
     if (!selectedProduct || !selectedAssetId) return;
-    setInlineQuoting(true);
+    if (!refundAddr.trim()) {
+      setInlineQuoteErr('Enter your refund address on the origin chain to continue.');
+      return;
+    }
+    setLiveDepositLoading(true);
     setInlineQuoteErr('');
     try {
       const res = await fetch('/api/multichain/quote', {
@@ -151,17 +287,25 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
           originAssetId: selectedAssetId,
           amountIn: estimatedOriginAmount,
           destinationParano1dAddress: shop.payoutAddress,
-          originRefundAddress: refundAddr.trim() || undefined,
-          dry,
+          originRefundAddress: refundAddr.trim(),
+          dry: false,
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not compute 39-chain quote.');
-      setInlineQuote(data.quote);
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not generate a live deposit address.');
+      }
+      if (!data.quote?.depositAddress) {
+        throw new Error('Could not generate a live deposit address for this pair.');
+      }
+      setLiveDeposit(data.quote);
+      setSwapStatus('WAITING_FOR_DEPOSIT');
     } catch (err) {
-      setInlineQuoteErr(err instanceof Error ? err.message : 'Quote failed.');
+      setInlineQuoteErr(
+        err instanceof Error ? err.message : 'Could not generate deposit address.'
+      );
     } finally {
-      setInlineQuoting(false);
+      setLiveDepositLoading(false);
     }
   }
 
@@ -200,6 +344,20 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
     a.download = `kassa1d-receipt-${String(receiptObj.orderId || 'verified')}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function openCheckout(product: StorefrontProduct) {
+    setSelectedProduct(product);
+    setPayTab('multichain');
+    setManualTxOpen(false);
+    setTxHash('');
+    setOrderErr('');
+    setVerifiedReceipt(null);
+    setDirectDetected(false);
+    setPreviewQuote(null);
+    setLiveDeposit(null);
+    setSwapStatus('');
+    setInlineQuoteErr('');
   }
 
   return (
@@ -260,7 +418,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
           return (
             <article
               key={product.id}
-              className="dash-card group flex flex-col justify-between overflow-hidden"
+              className="dash-card flex flex-col justify-between overflow-hidden"
             >
               <div>
                 <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--color-rule)] bg-[var(--color-paper-2)]">
@@ -304,15 +462,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedProduct(product);
-                    setPayTab('direct');
-                    setTxHash('');
-                    setOrderErr('');
-                    setVerifiedReceipt(null);
-                    setInlineQuote(null);
-                    setInlineQuoteErr('');
-                  }}
+                  onClick={() => openCheckout(product)}
                   className="btn btn--primary w-full"
                 >
                   Buy now
@@ -323,7 +473,7 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
         })}
       </div>
 
-      {/* Buyer Checkout Modal */}
+      {/* Balanced Buyer Checkout Modal (Pay from any chain FIRST, auto-watching Direct NOID SECOND) */}
       {selectedProduct ? (
         <div
           className="kassa-modal-backdrop"
@@ -334,24 +484,25 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
             if (e.target === e.currentTarget) setSelectedProduct(null);
           }}
         >
-          <div className="kassa-modal-panel space-y-5">
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--color-rule)] pb-4">
-              <div className="flex min-w-0 items-center gap-3.5">
+          <div className="kassa-modal-panel !max-w-[460px] space-y-5">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-rule)] pb-4">
+              <div className="flex min-w-0 items-center gap-3">
                 {selectedProduct.imageUrl ? (
                   <img
                     src={selectedProduct.imageUrl}
                     alt={selectedProduct.name}
-                    className="h-14 w-14 shrink-0 rounded-xl border border-[var(--color-rule)] object-cover"
+                    className="h-12 w-12 shrink-0 rounded-xl border border-[var(--color-rule)] object-cover"
                   />
                 ) : null}
                 <div className="min-w-0">
-                  <h2 className="truncate !text-lg font-semibold text-[var(--color-ink)]">
+                  <h2 className="truncate !text-base font-semibold text-[var(--color-ink)]">
                     {selectedProduct.name}
                   </h2>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-ink-2)]">
+                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-muted)]">
                     {formatCleanNumber(selectedProduct.price, 2)} {selectedProduct.asset}
                     {noidUsd > 0
-                      ? ` (~$${(selectedProduct.price * noidUsd).toFixed(2)} USD)`
+                      ? ` · ~$${(selectedProduct.price * noidUsd).toFixed(2)}`
                       : ''}
                   </p>
                 </div>
@@ -367,48 +518,86 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
               </button>
             </div>
 
-            <div className="kassa-groove flex w-full" role="tablist" aria-label="Payment method">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={payTab === 'direct'}
-                onClick={() => setPayTab('direct')}
-                className="kassa-groove-item flex-1"
-              >
-                Direct NOID
-              </button>
+            {/* Balanced Equal-Width 2-Tab Groove (Any Chain First) */}
+            <div
+              className="kassa-groove grid w-full grid-cols-2"
+              role="tablist"
+              aria-label="Payment method"
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={payTab === 'multichain'}
                 onClick={() => setPayTab('multichain')}
-                className="kassa-groove-item flex-1"
+                className="kassa-groove-item w-full"
               >
-                Pay from {chains.length || 39} chains
+                Pay from any chain
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={payTab === 'direct'}
+                onClick={() => setPayTab('direct')}
+                className="kassa-groove-item w-full"
+              >
+                Direct NOID
               </button>
             </div>
 
-            {payTab === 'direct' ? (
-              <div className="space-y-5">
-                <div className="flex flex-col items-center gap-3">
-                  <QrCodeBox
-                    value={shop.payoutAddress}
-                    size={168}
-                    label="Parano1d payment QR"
-                    sublabel={shortParano1dAddress(shop.payoutAddress, 6)}
-                  />
+            {payTab === 'multichain' ? (
+              liveDeposit?.depositAddress ? (
+                /* Active Multi-Chain Scan-to-Pay View */
+                <div className="space-y-4 text-center">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLiveDeposit(null);
+                        setSwapStatus('');
+                      }}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Change network
+                    </button>
+
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-ink-2)]">
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      {swapStatus ? swapStatus.replace(/_/g, ' ').toLowerCase() : 'Waiting'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      Send on {liveDeposit.originChainLabel}
+                    </p>
+                    <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--color-ink)]">
+                      {liveDeposit.amountInFormatted} {liveDeposit.originSymbol}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-center">
+                    <QrCodeBox value={liveDeposit.depositAddress} size={220} />
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
+                    <p className="font-mono text-xs break-all text-[var(--color-ink)]">
+                      {liveDeposit.depositAddress}
+                    </p>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(shop.payoutAddress);
+                      navigator.clipboard.writeText(liveDeposit.depositAddress!);
                       setCopiedCheckoutAddr(true);
                       setTimeout(() => setCopiedCheckoutAddr(false), 1800);
                     }}
-                    className="btn btn--quiet"
+                    className="btn btn--primary w-full"
                   >
                     {copiedCheckoutAddr ? (
                       <>
-                        <Check aria-hidden="true" className="h-4 w-4 text-[var(--color-success)]" />
+                        <Check aria-hidden="true" className="h-4 w-4" />
                         Copied
                       </>
                     ) : (
@@ -419,176 +608,251 @@ export function StorefrontClient({ shop, initialNoidUsd }: StorefrontClientProps
                     )}
                   </button>
                 </div>
+              ) : (
+                /* Clean Network & Token Picker + Auto Live Quote */
+                <form onSubmit={requestLiveDepositAddress} className="space-y-4">
+                  {topChains.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {topChains.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setSelectedChain(c.id)}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            selectedChain === c.id
+                              ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+                              : 'border-[var(--color-rule)] bg-[var(--color-paper)] text-[var(--color-ink-2)] hover:border-[var(--color-rule-2)]'
+                          }`}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
 
-                <div className="space-y-3 border-t border-[var(--color-rule)] pt-4">
-                  <label
-                    htmlFor="checkout-txid"
-                    className="block text-xs font-medium text-[var(--color-ink-2)]"
-                  >
-                    Paste Parano1d transaction hash to generate your receipt
-                  </label>
-                  <input
-                    id="checkout-txid"
-                    name="txHash"
-                    type="text"
-                    value={txHash}
-                    onChange={(e) => setTxHash(e.target.value)}
-                    placeholder="64-character Parano1d transaction hash"
-                    className="app-input font-mono text-xs"
-                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="modal-chain"
+                        className="block text-xs font-medium text-[var(--color-ink-2)]"
+                      >
+                        Network ({chains.length || 39})
+                      </label>
+                      <div className="relative mt-1.5">
+                        <select
+                          id="modal-chain"
+                          value={selectedChain}
+                          onChange={(e) => setSelectedChain(e.target.value)}
+                          className="app-input appearance-none pr-9"
+                        >
+                          {chains.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="modal-asset"
+                        className="block text-xs font-medium text-[var(--color-ink-2)]"
+                      >
+                        Token
+                      </label>
+                      <div className="relative mt-1.5">
+                        <select
+                          id="modal-asset"
+                          value={selectedAssetId}
+                          onChange={(e) => setSelectedAssetId(e.target.value)}
+                          className="app-input appearance-none pr-9"
+                        >
+                          {chainTokens.map((t) => (
+                            <option key={t.assetId} value={t.assetId}>
+                              {t.symbol}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Clean Auto Quote Summary */}
+                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] divide-y divide-[var(--color-rule)] text-xs">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-[var(--color-muted)]">You send</span>
+                      <span className="font-semibold tabular-nums text-[var(--color-ink)]">
+                        {quoteLoading
+                          ? 'Calculating…'
+                          : previewQuote
+                            ? `${previewQuote.amountInFormatted} ${previewQuote.originSymbol}`
+                            : `${formatCleanNumber(estimatedOriginAmount, 4)} ${activeToken?.symbol || ''}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-[var(--color-muted)]">Merchant receives</span>
+                      <span className="font-semibold tabular-nums text-[var(--color-ink)]">
+                        {formatCleanNumber(selectedProduct.price, 2)} NOID
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-[var(--color-muted)]">Estimated arrival</span>
+                      <span className="font-medium tabular-nums text-[var(--color-ink-2)]">
+                        {previewQuote ? `~${previewQuote.timeEstimateSeconds}s` : '~30s'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="modal-refund"
+                      className="block text-xs font-medium text-[var(--color-ink-2)]"
+                    >
+                      Your refund address ({chains.find((c) => c.id === selectedChain)?.label || selectedChain})
+                    </label>
+                    <input
+                      id="modal-refund"
+                      type="text"
+                      required
+                      value={refundAddr}
+                      onChange={(e) => {
+                        setRefundAddr(e.target.value);
+                        if (inlineQuoteErr) setInlineQuoteErr('');
+                      }}
+                      placeholder="Used only if a swap needs an automatic refund"
+                      className="app-input mt-1.5 font-mono text-xs"
+                    />
+                  </div>
+
+                  {inlineQuoteErr ? <div className="dusk-alert-error">{inlineQuoteErr}</div> : null}
+
                   <button
-                    type="button"
-                    onClick={submitDirectTx}
-                    disabled={verifyingOrder || !txHash.trim()}
+                    type="submit"
+                    disabled={liveDepositLoading || !selectedAssetId}
                     className="btn btn--primary w-full"
                   >
-                    {verifyingOrder ? 'Verifying payment…' : 'Confirm payment'}
+                    {liveDepositLoading
+                      ? 'Preparing address…'
+                      : `Continue with ${activeToken?.symbol || 'crypto'}`}
                   </button>
+                </form>
+              )
+            ) : (
+              /* Balanced Centered Direct NOID View (Automatic Detection, No Mandatory Hash Paste) */
+              <div className="space-y-3.5 text-center">
+                <div>
+                  <p className="text-xs text-[var(--color-muted)]">Send exact amount on Parano1d</p>
+                  <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--color-ink)]">
+                    {formatCleanNumber(selectedProduct.price, 2)} {selectedProduct.asset}
+                  </p>
                 </div>
 
-                {orderErr ? <div className="dusk-alert-error">{orderErr}</div> : null}
+                <div className="flex justify-center">
+                  <QrCodeBox value={shop.payoutAddress} size={200} />
+                </div>
 
-                {verifiedReceipt ? (
-                  <div className="dusk-subwell space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-[var(--color-success)]">
-                        Payment verified and receipt issued.
-                      </p>
+                <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] px-3.5 py-2.5 text-left">
+                  <p className="font-mono text-xs break-all text-[var(--color-ink)]">
+                    {shop.payoutAddress}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(shop.payoutAddress);
+                    setCopiedCheckoutAddr(true);
+                    setTimeout(() => setCopiedCheckoutAddr(false), 1800);
+                  }}
+                  className="btn btn--primary w-full"
+                >
+                  {copiedCheckoutAddr ? (
+                    <>
+                      <Check aria-hidden="true" className="h-4 w-4" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy aria-hidden="true" className="h-4 w-4" />
+                      Copy address
+                    </>
+                  )}
+                </button>
+
+                {/* Live Automatic Mainnet Detection Status */}
+                {directDetected ? (
+                  <div className="dusk-alert-success flex items-center justify-center gap-2 text-center">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Payment detected on Parano1d Mainnet.</span>
+                  </div>
+                ) : (
+                  <p className="inline-flex items-center justify-center gap-2 text-xs text-[var(--color-muted)]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>Listening for payment automatically…</span>
+                  </p>
+                )}
+
+                {/* Optional Collapsed Manual Receipt Verification */}
+                <div className="border-t border-[var(--color-rule)] pt-3 text-left">
+                  <button
+                    type="button"
+                    onClick={() => setManualTxOpen((v) => !v)}
+                    className="w-full text-center text-xs font-medium text-[var(--color-muted)] cursor-pointer hover:text-[var(--color-ink)]"
+                  >
+                    {manualTxOpen ? 'Hide manual receipt lookup' : 'Need a receipt JSON? Verify by hash'}
+                  </button>
+
+                  {manualTxOpen ? (
+                    <div className="mt-3 space-y-2.5">
+                      <input
+                        id="checkout-txid"
+                        name="txHash"
+                        type="text"
+                        value={txHash}
+                        onChange={(e) => setTxHash(e.target.value)}
+                        placeholder="Paste 64-character Parano1d tx hash"
+                        className="app-input font-mono text-xs"
+                      />
                       <button
                         type="button"
-                        onClick={() => downloadReceiptJson(verifiedReceipt)}
-                        className="btn btn--quiet"
+                        onClick={submitDirectTx}
+                        disabled={verifyingOrder || !txHash.trim()}
+                        className="btn btn--quiet w-full"
                       >
-                        <Download aria-hidden="true" className="h-4 w-4" />
-                        Download receipt
+                        {verifyingOrder ? 'Verifying…' : 'Issue receipt'}
                       </button>
+
+                      {orderErr ? <div className="dusk-alert-error">{orderErr}</div> : null}
+
+                      {verifiedReceipt ? (
+                        <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[var(--color-success)]">
+                              Receipt verified
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => downloadReceiptJson(verifiedReceipt)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] cursor-pointer hover:underline"
+                            >
+                              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                              Download JSON
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
-                    <pre className="dusk-code max-h-44">
-                      {JSON.stringify(verifiedReceipt, null, 2)}
-                    </pre>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="modal-chain"
-                      className="block text-xs font-medium text-[var(--color-ink-2)]"
-                    >
-                      Network ({chains.length || 39} supported)
-                    </label>
-                    <div className="relative mt-1.5">
-                      <select
-                        id="modal-chain"
-                        value={selectedChain}
-                        onChange={(e) => setSelectedChain(e.target.value)}
-                        className="app-input appearance-none pr-9"
-                      >
-                        {chains.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="modal-asset"
-                      className="block text-xs font-medium text-[var(--color-ink-2)]"
-                    >
-                      Token
-                    </label>
-                    <div className="relative mt-1.5">
-                      <select
-                        id="modal-asset"
-                        value={selectedAssetId}
-                        onChange={(e) => setSelectedAssetId(e.target.value)}
-                        className="app-input appearance-none pr-9"
-                      >
-                        {chainTokens.map((t) => (
-                          <option key={t.assetId} value={t.assetId}>
-                            {t.symbol}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </div>
+                  ) : null}
                 </div>
-
-                <div>
-                  <label
-                    htmlFor="modal-refund"
-                    className="block text-xs font-medium text-[var(--color-ink-2)]"
-                  >
-                    Refund address on origin chain
-                  </label>
-                  <input
-                    id="modal-refund"
-                    type="text"
-                    value={refundAddr}
-                    onChange={(e) => setRefundAddr(e.target.value)}
-                    placeholder="Your wallet address on the selected chain"
-                    className="app-input mt-1.5 font-mono text-xs"
-                  />
-                </div>
-
-                <div className="flex flex-wrap gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => requestInlineMultichainQuote(true)}
-                    disabled={inlineQuoting || !selectedAssetId}
-                    className="btn btn--primary flex-1"
-                  >
-                    {inlineQuoting ? 'Quoting…' : 'Preview quote'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => requestInlineMultichainQuote(false)}
-                    disabled={inlineQuoting || !selectedAssetId || !refundAddr.trim()}
-                    className="btn btn--quiet flex-1"
-                  >
-                    Get deposit address
-                  </button>
-                </div>
-
-                {inlineQuoteErr ? <div className="dusk-alert-error">{inlineQuoteErr}</div> : null}
-
-                {inlineQuote ? (
-                  <div className="rounded-xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 space-y-2.5 text-sm">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold text-[var(--color-ink)]">
-                        {inlineQuote.originChainLabel} to NOID
-                      </span>
-                      <span className="text-xs tabular-nums text-[var(--color-muted)]">
-                        ~{inlineQuote.timeEstimateSeconds}s
-                      </span>
-                    </div>
-                    <p className="text-sm tabular-nums text-[var(--color-ink-2)]">
-                      Send {inlineQuote.amountInFormatted} {inlineQuote.originSymbol} (~$
-                      {inlineQuote.estimatedUsd.toFixed(2)}) for{' '}
-                      {formatCleanNumber(inlineQuote.estimatedNoidOut, 2)} NOID
-                    </p>
-                    {inlineQuote.depositAddress ? (
-                      <div className="pt-2 flex flex-col items-center gap-2 border-t border-[var(--color-rule)]">
-                        <QrCodeBox value={inlineQuote.depositAddress} size={140} />
-                        <p className="font-mono text-xs break-all text-[var(--color-ink)]">
-                          {inlineQuote.depositAddress}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
               </div>
             )}
           </div>
