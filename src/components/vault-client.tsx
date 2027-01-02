@@ -16,33 +16,67 @@ import type { Parano1dXVaultLookup } from '@/lib/parano1dx-vault';
 
 const REFERENCE_AUTHORITY = '0xf8c6160b8ab3dd4b75be94ee80237e5807d2e2241127de452c7c69513da5d7d7';
 
+function vaultCacheKey(auth: string, idx: string): string {
+  return `kassa1d_vault_${auth.trim().toLowerCase()}_${idx.trim() || '0'}`;
+}
+
+function readCachedVault(auth: string, idx: string): Parano1dXVaultLookup | null {
+  if (typeof window === 'undefined' || !auth.trim()) return null;
+  try {
+    const raw = window.sessionStorage.getItem(vaultCacheKey(auth, idx));
+    if (!raw) return null;
+    return JSON.parse(raw) as Parano1dXVaultLookup;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedVault(auth: string, idx: string, vault: Parano1dXVaultLookup): void {
+  if (typeof window === 'undefined' || !auth.trim()) return;
+  try {
+    window.sessionStorage.setItem(vaultCacheKey(auth, idx), JSON.stringify(vault));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 interface VaultClientProps {
   initialVault: Parano1dXVaultLookup | null;
 }
 
 function VaultClientInner({ initialVault }: VaultClientProps) {
   const { account } = useKassaAuth();
-  const [authority, setAuthority] = useState(REFERENCE_AUTHORITY);
+  const initialAuth = account?.walletAddress || REFERENCE_AUTHORITY;
+  const [authority, setAuthority] = useState(initialAuth);
   const [index, setIndex] = useState('0');
-  const [loading, setLoading] = useState(false);
+  const [vault, setVault] = useState<Parano1dXVaultLookup | null>(
+    () => readCachedVault(initialAuth, '0') || initialVault
+  );
+  const [loading, setLoading] = useState(() => !(readCachedVault(initialAuth, '0') || initialVault));
   const [error, setError] = useState('');
-  const [vault, setVault] = useState<Parano1dXVaultLookup | null>(initialVault);
   const [copiedVault, setCopiedVault] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
-    if (!account?.walletAddress) return;
-    setAuthority(account.walletAddress);
-    void runLookup(account.walletAddress, '0');
+    const targetAuth = account?.walletAddress || REFERENCE_AUTHORITY;
+    setAuthority(targetAuth);
+    const cached = readCachedVault(targetAuth, '0');
+    if (cached) {
+      setVault(cached);
+      setLoading(false);
+      void runLookup(targetAuth, '0', true);
+    } else {
+      void runLookup(targetAuth, '0', false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account?.walletAddress]);
 
-  async function runLookup(targetAuth?: string, targetIdx?: string) {
+  async function runLookup(targetAuth?: string, targetIdx?: string, silent = false) {
     const authVal = (targetAuth ?? authority).trim();
     const idxVal = (targetIdx ?? index).trim() || '0';
     if (!authVal) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     try {
       const res = await fetch(
@@ -51,10 +85,13 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load vault.');
       setVault(data.vault);
+      writeCachedVault(authVal, idxVal, data.vault);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load vault.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Could not load vault.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -171,6 +208,19 @@ function VaultClientInner({ initialVault }: VaultClientProps) {
                   {switcherOpen ? 'Hide options' : 'Switch vault'}
                 </button>
               </div>
+            </div>
+          </div>
+        ) : loading ? (
+          <div className="flex flex-col items-start gap-6 border-t border-[var(--color-rule)] p-6 sm:flex-row sm:items-center sm:p-7">
+            <div
+              aria-hidden="true"
+              className="h-[156px] w-[156px] shrink-0 animate-pulse rounded-2xl bg-[var(--color-paper-2)]"
+            />
+            <div className="min-w-0 flex-1 space-y-3">
+              <div className="h-3 w-48 animate-pulse rounded-full bg-[var(--color-paper-2)]" />
+              <div className="h-4 w-72 max-w-full animate-pulse rounded-full bg-[var(--color-paper-2)]" />
+              <div className="h-3 w-64 max-w-full animate-pulse rounded-full bg-[var(--color-paper-2)]" />
+              <div className="h-11 w-36 animate-pulse rounded-full bg-[var(--color-paper-2)]" />
             </div>
           </div>
         ) : null}

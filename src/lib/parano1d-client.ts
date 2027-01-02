@@ -108,80 +108,121 @@ export function isLocalNodeConfigured(): boolean {
   return Boolean(NODE_RPC_URL);
 }
 
+const STATS_TTL_MS = 15_000;
+const PRICE_TTL_MS = 25_000;
+let statsCache: { fetchedAt: number; value: Parano1dNetworkStats } | null = null;
+let inflightStats: Promise<Parano1dNetworkStats> | null = null;
+let priceCache: { fetchedAt: number; value: Parano1dPriceQuote } | null = null;
+let inflightPrice: Promise<Parano1dPriceQuote> | null = null;
+
 export async function fetchParano1dStats(): Promise<Parano1dNetworkStats> {
-  const res = await fetch(`${EXPLORER_BASE}/api/v1/stats`, {
-    headers: { Accept: 'application/json', 'User-Agent': 'Kassa1d/1.0' },
-    next: { revalidate: 20 },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) {
-    throw new Error(`NoidExplorer stats unavailable (HTTP ${res.status}).`);
+  const now = Date.now();
+  if (statsCache && now - statsCache.fetchedAt < STATS_TTL_MS) {
+    return statsCache.value;
   }
-  const data = (await res.json()) as {
-    last_processed_height?: number;
-    indexed_blocks?: number;
-    indexed_transactions?: number;
-    transactions_24h?: number;
-    burned_fees_24h_micronoid?: string | number;
-  };
-  return {
-    height: Number(data.last_processed_height || 0),
-    indexedBlocks: Number(data.indexed_blocks || 0),
-    indexedTransactions: Number(data.indexed_transactions || 0),
-    transactions24h: Number(data.transactions_24h || 0),
-    burnedFees24hNoid: formatNoidFromMicronoid(String(data.burned_fees_24h_micronoid || '0')),
-    targetBlockSeconds: 30,
-    source: 'noidexplorer',
-  };
+  if (inflightStats) return inflightStats;
+
+  inflightStats = (async () => {
+    const res = await fetch(`${EXPLORER_BASE}/api/v1/stats`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Kassa1d/1.0' },
+      next: { revalidate: 20 },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      throw new Error(`NoidExplorer stats unavailable (HTTP ${res.status}).`);
+    }
+    const data = (await res.json()) as {
+      last_processed_height?: number;
+      indexed_blocks?: number;
+      indexed_transactions?: number;
+      transactions_24h?: number;
+      burned_fees_24h_micronoid?: string | number;
+    };
+    const stats: Parano1dNetworkStats = {
+      height: Number(data.last_processed_height || 0),
+      indexedBlocks: Number(data.indexed_blocks || 0),
+      indexedTransactions: Number(data.indexed_transactions || 0),
+      transactions24h: Number(data.transactions_24h || 0),
+      burnedFees24hNoid: formatNoidFromMicronoid(String(data.burned_fees_24h_micronoid || '0')),
+      targetBlockSeconds: 30,
+      source: 'noidexplorer',
+    };
+    statsCache = { fetchedAt: Date.now(), value: stats };
+    return stats;
+  })();
+
+  try {
+    return await inflightStats;
+  } finally {
+    inflightStats = null;
+  }
 }
 
 export async function fetchNoidUsdPrice(): Promise<Parano1dPriceQuote> {
-  try {
-    const res = await fetch(`${EXPLORER_BASE}/api/premium/price`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'Kassa1d/1.0' },
-      next: { revalidate: 30 },
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as {
-        rate?: { usd_per_noid?: number; source?: string; fetched_at?: number };
-      };
-      const price = Number(data.rate?.usd_per_noid);
-      if (Number.isFinite(price) && price > 0) {
-        return {
-          usdPerNoid: price,
-          source: data.rate?.source || 'SafeTrade NOID/USDT (NoidExplorer)',
-          fetchedAt: data.rate?.fetched_at
-            ? new Date(data.rate.fetched_at * 1000).toISOString()
-            : new Date().toISOString(),
+  const now = Date.now();
+  if (priceCache && now - priceCache.fetchedAt < PRICE_TTL_MS) {
+    return priceCache.value;
+  }
+  if (inflightPrice) return inflightPrice;
+
+  inflightPrice = (async () => {
+    try {
+      const res = await fetch(`${EXPLORER_BASE}/api/premium/price`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'Kassa1d/1.0' },
+        next: { revalidate: 30 },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          rate?: { usd_per_noid?: number; source?: string; fetched_at?: number };
         };
+        const price = Number(data.rate?.usd_per_noid);
+        if (Number.isFinite(price) && price > 0) {
+          const quote: Parano1dPriceQuote = {
+            usdPerNoid: price,
+            source: data.rate?.source || 'SafeTrade NOID/USDT (NoidExplorer)',
+            fetchedAt: data.rate?.fetched_at
+              ? new Date(data.rate.fetched_at * 1000).toISOString()
+              : new Date().toISOString(),
+          };
+          priceCache = { fetchedAt: Date.now(), value: quote };
+          return quote;
+        }
+      }
+    } catch {
+      // Fall through to CoinGecko cross-check
+    }
+
+    const cg = await fetch(
+      'https://api.coingecko.com/api/v3/simple/price?ids=parano1d&vs_currencies=usd',
+      {
+        headers: { Accept: 'application/json' },
+        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(8_000),
+      }
+    );
+    if (cg.ok) {
+      const cgData = (await cg.json()) as { parano1d?: { usd?: number } };
+      const price = Number(cgData.parano1d?.usd);
+      if (Number.isFinite(price) && price > 0) {
+        const quote: Parano1dPriceQuote = {
+          usdPerNoid: price,
+          source: 'CoinGecko NOID/USD',
+          fetchedAt: new Date().toISOString(),
+        };
+        priceCache = { fetchedAt: Date.now(), value: quote };
+        return quote;
       }
     }
-  } catch {
-    // Fall through to CoinGecko cross-check
-  }
 
-  const cg = await fetch(
-    'https://api.coingecko.com/api/v3/simple/price?ids=parano1d&vs_currencies=usd',
-    {
-      headers: { Accept: 'application/json' },
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(8_000),
-    }
-  );
-  if (cg.ok) {
-    const cgData = (await cg.json()) as { parano1d?: { usd?: number } };
-    const price = Number(cgData.parano1d?.usd);
-    if (Number.isFinite(price) && price > 0) {
-      return {
-        usdPerNoid: price,
-        source: 'CoinGecko NOID/USD',
-        fetchedAt: new Date().toISOString(),
-      };
-    }
-  }
+    throw new Error('Unable to fetch live NOID/USD market price.');
+  })();
 
-  throw new Error('Unable to fetch live NOID/USD market price.');
+  try {
+    return await inflightPrice;
+  } finally {
+    inflightPrice = null;
+  }
 }
 
 export async function fetchAddressSnapshot(address: string): Promise<Parano1dAddressSnapshot> {

@@ -104,17 +104,27 @@ function formatReceiveNoid(amount: number): string {
   return formatCleanNumber(amount, 4);
 }
 
+let cachedDepositRegistry: { tokens: OneClickToken[]; chains: ChainSummary[] } | null = null;
+
 function DepositWorkspace() {
   const { account, setWalletDrawerOpen } = useKassaAuth();
   const ownWallet = account?.walletAddress || '';
 
-  const [tokens, setTokens] = useState<OneClickToken[]>([]);
-  const [chains, setChains] = useState<ChainSummary[]>([]);
-  const [loadingTokens, setLoadingTokens] = useState(true);
+  const [tokens, setTokens] = useState<OneClickToken[]>(
+    () => cachedDepositRegistry?.tokens || []
+  );
+  const [chains, setChains] = useState<ChainSummary[]>(
+    () => cachedDepositRegistry?.chains || []
+  );
+  const [loadingTokens, setLoadingTokens] = useState(() => !cachedDepositRegistry);
   const [tokenError, setTokenError] = useState('');
 
   const [selectedChain, setSelectedChain] = useState('sol');
-  const [selectedAssetId, setSelectedAssetId] = useState('');
+  const [selectedAssetId, setSelectedAssetId] = useState(() => {
+    const cached = cachedDepositRegistry?.tokens || [];
+    const solUsdc = cached.find((t) => t.blockchain === 'sol' && t.symbol === 'USDC');
+    return solUsdc?.assetId || cached[0]?.assetId || '';
+  });
   const [amountIn, setAmountIn] = useState('25');
 
   const [showCustomDest, setShowCustomDest] = useState(false);
@@ -134,6 +144,7 @@ function DepositWorkspace() {
   const destinationAddress = showCustomDest ? customDestination.trim() : ownWallet;
 
   useEffect(() => {
+    if (cachedDepositRegistry) return;
     let active = true;
     (async () => {
       try {
@@ -141,17 +152,18 @@ function DepositWorkspace() {
         const data = await res.json();
         if (!active) return;
         if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load supported chains.');
-        setTokens(data.tokens || []);
-        setChains(data.chains || []);
-        const solUsdc = (data.tokens || []).find(
-          (t: OneClickToken) => t.blockchain === 'sol' && t.symbol === 'USDC'
-        );
+        const nextTokens: OneClickToken[] = data.tokens || [];
+        const nextChains: ChainSummary[] = data.chains || [];
+        cachedDepositRegistry = { tokens: nextTokens, chains: nextChains };
+        setTokens(nextTokens);
+        setChains(nextChains);
+        const solUsdc = nextTokens.find((t) => t.blockchain === 'sol' && t.symbol === 'USDC');
         if (solUsdc) {
           setSelectedChain('sol');
           setSelectedAssetId(solUsdc.assetId);
-        } else if (data.tokens?.length) {
-          setSelectedChain(data.tokens[0].blockchain);
-          setSelectedAssetId(data.tokens[0].assetId);
+        } else if (nextTokens.length) {
+          setSelectedChain(nextTokens[0].blockchain);
+          setSelectedAssetId(nextTokens[0].assetId);
         }
       } catch (err) {
         if (active) {
@@ -524,7 +536,7 @@ function DepositWorkspace() {
                 </div>
 
                 {/* Receive Box */}
-                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4 pt-5">
+                <div className="rounded-2xl border border-[var(--color-rule)] bg-[var(--color-paper)] p-4 pt-5">
                   <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
                     <span className="font-medium">
                       {quoteLoading ? 'Updating live rate…' : 'You receive'}
@@ -535,10 +547,10 @@ function DepositWorkspace() {
                   </div>
 
                   <div className="mt-1.5 flex items-baseline justify-between gap-3">
-                    <p className="font-mono-fig text-3xl font-bold text-[var(--color-accent-hi)]">
+                    <p className="font-mono-fig text-3xl font-bold text-[var(--color-ink)]">
                       {quote ? formatReceiveNoid(quote.estimatedNoidOut) : '…'}
                     </p>
-                    <span className="rounded-full bg-[var(--color-accent-soft)] px-3 py-1 font-mono text-xs font-semibold text-[var(--color-accent-deep)]">
+                    <span className="rounded-full border border-[var(--color-rule)] bg-[var(--color-light)] px-3 py-1 font-mono text-xs font-semibold text-[var(--color-ink)]">
                       NOID
                     </span>
                   </div>

@@ -29,18 +29,42 @@ const SEL_ADDRESS_OF = '0xbe395ec0';
 const SEL_BALANCE_OF = '0x70a08231';
 const SEL_NONCE = '0xaffed0e0';
 
-async function evmRpc(method: string, params: unknown[]): Promise<string> {
+const VAULT_CACHE_TTL_MS = 20_000;
+let cachedVerifierBytes: number | null = null;
+const vaultLookupCache = new Map<string, { fetchedAt: number; value: Parano1dXVaultLookup }>();
+const inflightVaultLookups = new Map<string, Promise<Parano1dXVaultLookup>>();
+
+async function evmRpcBatch(
+  calls: Array<{ method: string; params: unknown[] }>
+): Promise<Array<{ result: string | null; error?: string }>> {
+  const payload = calls.map((c, idx) => ({
+    jsonrpc: '2.0',
+    id: idx + 1,
+    method: c.method,
+    params: c.params,
+  }));
   const res = await fetch(PARANO1DX_BASE_SEPOLIA.rpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'Kassa1d/1.0' },
     cache: 'no-store',
-    signal: AbortSignal.timeout(12_000),
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`Base Sepolia RPC error (HTTP ${res.status}).`);
-  const body = (await res.json()) as { result?: string; error?: { message?: string } };
-  if (body.error) throw new Error(body.error.message || 'Base Sepolia RPC error');
-  return String(body.result || '0x');
+  const items = (await res.json()) as Array<{
+    id?: number;
+    result?: string;
+    error?: { message?: string };
+  }>;
+  if (!Array.isArray(items)) {
+    throw new Error('Base Sepolia RPC batch returned an unexpected response.');
+  }
+  const byId = new Map(items.map((it) => [it.id, it]));
+  return calls.map((_, idx) => {
+    const it = byId.get(idx + 1);
+    if (!it || it.error) return { result: null, error: it?.error?.message || 'RPC error' };
+    return { result: String(it.result || '0x') };
+  });
 }
 
 function formatEthFromWei(weiHex: string): string {
@@ -103,60 +127,121 @@ export async function lookupParano1dXVault(
   }
 
   const safeIndex = Math.max(0, Math.min(1_000_000, Math.floor(Number(vaultIndex) || 0)));
-  const indexHex = BigInt(safeIndex).toString(16).padStart(64, '0');
-  const calldata = SEL_ADDRESS_OF + authorityHex.slice(2) + indexHex;
-
-  const [rawVaultAddr, verifierCode] = await Promise.all([
-    evmRpc('eth_call', [{ to: PARANO1DX_BASE_SEPOLIA.factoryAddress, data: calldata }, 'latest']),
-    evmRpc('eth_getCode', [PARANO1DX_BASE_SEPOLIA.verifierAddress, 'latest']),
-  ]);
-
-  if (!rawVaultAddr || rawVaultAddr.length < 42) {
-    throw new Error('Factory addressOf() returned an empty result.');
+  const cacheKey = `${authorityHex}:${safeIndex}`;
+  const now = Date.now();
+  const cached = vaultLookupCache.get(cacheKey);
+  if (cached && now - cached.fetchedAt < VAULT_CACHE_TTL_MS) {
+    return { ...cached.value, authorityInput: cleaned };
   }
 
-  const vaultAddress = '0x' + rawVaultAddr.slice(-40).toLowerCase();
-  const paddedVault = vaultAddress.slice(2).padStart(64, '0');
+  const inflight = inflightVaultLookups.get(cacheKey);
+  if (inflight) {
+    const result = await inflight;
+    return { ...result, authorityInput: cleaned };
+  }
 
-  const [vaultCode, ethBalHex, usdcBalHex] = await Promise.all([
-    evmRpc('eth_getCode', [vaultAddress, 'latest']),
-    evmRpc('eth_getBalance', [vaultAddress, 'latest']),
-    evmRpc('eth_call', [
-      { to: PARANO1DX_BASE_SEPOLIA.baseSepoliaUsdcAddress, data: SEL_BALANCE_OF + paddedVault },
-      'latest',
-    ]).catch(() => '0x0'),
-  ]);
+  const promise = (async (): Promise<Parano1dXVaultLookup> => {
+    const indexHex = BigInt(safeIndex).toString(16).padStart(64, '0');
+    const calldata = SEL_ADDRESS_OF + authorityHex.slice(2) + indexHex;
 
-  const isDeployed = Boolean(vaultCode && vaultCode !== '0x' && vaultCode.length > 4);
-  let nonce: string | null = null;
-  if (isDeployed) {
-    try {
-      const nonceHex = await evmRpc('eth_call', [{ to: vaultAddress, data: SEL_NONCE }, 'latest']);
-      nonce = BigInt(nonceHex || '0x0').toString();
-    } catch {
-      nonce = null;
+    // Round 1: derive deterministic vault address (plus immutable verifier check once per server lifetime)
+    const firstCalls: Array<{ method: string; params: unknown[] }> = [
+      {
+        method: 'eth_call',
+        params: [{ to: PARANO1DX_BASE_SEPOLIA.factoryAddress, data: calldata }, 'latest'],
+      },
+    ];
+    const needVerifierCode = cachedVerifierBytes === null;
+    if (needVerifierCode) {
+      firstCalls.push({
+        method: 'eth_getCode',
+        params: [PARANO1DX_BASE_SEPOLIA.verifierAddress, 'latest'],
+      });
     }
+
+    const firstRes = await evmRpcBatch(firstCalls);
+    const rawVaultAddr = firstRes[0]?.result;
+    if (!rawVaultAddr || rawVaultAddr.length < 42) {
+      throw new Error('Factory addressOf() returned an empty result.');
+    }
+
+    if (needVerifierCode) {
+      const verifierCode = firstRes[1]?.result || '0x';
+      cachedVerifierBytes =
+        verifierCode.startsWith('0x') ? (verifierCode.length - 2) / 2 : 0;
+    }
+
+    const vaultAddress = '0x' + rawVaultAddr.slice(-40).toLowerCase();
+    const paddedVault = vaultAddress.slice(2).padStart(64, '0');
+
+    // Round 2: single batched RPC call for deployment code, ETH balance, USDC balance, and nonce
+    const secondRes = await evmRpcBatch([
+      { method: 'eth_getCode', params: [vaultAddress, 'latest'] },
+      { method: 'eth_getBalance', params: [vaultAddress, 'latest'] },
+      {
+        method: 'eth_call',
+        params: [
+          {
+            to: PARANO1DX_BASE_SEPOLIA.baseSepoliaUsdcAddress,
+            data: SEL_BALANCE_OF + paddedVault,
+          },
+          'latest',
+        ],
+      },
+      {
+        method: 'eth_call',
+        params: [{ to: vaultAddress, data: SEL_NONCE }, 'latest'],
+      },
+    ]);
+
+    const vaultCode = secondRes[0]?.result || '0x';
+    const ethBalHex = secondRes[1]?.result || '0x0';
+    const usdcBalHex = secondRes[2]?.result || '0x0';
+    const nonceHex = secondRes[3]?.result;
+
+    const isDeployed = Boolean(vaultCode && vaultCode !== '0x' && vaultCode.length > 4);
+    let nonce: string | null = null;
+    if (isDeployed && nonceHex && nonceHex !== '0x') {
+      try {
+        nonce = BigInt(nonceHex).toString();
+      } catch {
+        nonce = null;
+      }
+    }
+
+    const verifierLiveBytes = cachedVerifierBytes ?? 0;
+
+    const lookup: Parano1dXVaultLookup = {
+      authorityHex,
+      authorityInput: cleaned,
+      vaultIndex: safeIndex,
+      vaultAddress,
+      isDeployed,
+      ethBalance: formatEthFromWei(ethBalHex),
+      usdcBalance: formatUsdcFromUnits(usdcBalHex),
+      nonce,
+      verifierLiveBytes,
+      verifierHealthy: verifierLiveBytes === PARANO1DX_BASE_SEPOLIA.verifierCodeBytes,
+      factoryAddress: PARANO1DX_BASE_SEPOLIA.factoryAddress,
+      verifierAddress: PARANO1DX_BASE_SEPOLIA.verifierAddress,
+      parametersHash: PARANO1DX_BASE_SEPOLIA.parametersHash,
+      basescanVaultUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${vaultAddress}`,
+      basescanFactoryUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${PARANO1DX_BASE_SEPOLIA.factoryAddress}`,
+      basescanVerifierUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${PARANO1DX_BASE_SEPOLIA.verifierAddress}`,
+    };
+
+    if (vaultLookupCache.size > 64) {
+      const oldestKey = vaultLookupCache.keys().next().value;
+      if (oldestKey) vaultLookupCache.delete(oldestKey);
+    }
+    vaultLookupCache.set(cacheKey, { fetchedAt: Date.now(), value: lookup });
+    return lookup;
+  })();
+
+  inflightVaultLookups.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    inflightVaultLookups.delete(cacheKey);
   }
-
-  const verifierLiveBytes =
-    verifierCode && verifierCode.startsWith('0x') ? (verifierCode.length - 2) / 2 : 0;
-
-  return {
-    authorityHex,
-    authorityInput: cleaned,
-    vaultIndex: safeIndex,
-    vaultAddress,
-    isDeployed,
-    ethBalance: formatEthFromWei(ethBalHex),
-    usdcBalance: formatUsdcFromUnits(usdcBalHex),
-    nonce,
-    verifierLiveBytes,
-    verifierHealthy: verifierLiveBytes === PARANO1DX_BASE_SEPOLIA.verifierCodeBytes,
-    factoryAddress: PARANO1DX_BASE_SEPOLIA.factoryAddress,
-    verifierAddress: PARANO1DX_BASE_SEPOLIA.verifierAddress,
-    parametersHash: PARANO1DX_BASE_SEPOLIA.parametersHash,
-    basescanVaultUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${vaultAddress}`,
-    basescanFactoryUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${PARANO1DX_BASE_SEPOLIA.factoryAddress}`,
-    basescanVerifierUrl: `${PARANO1DX_BASE_SEPOLIA.explorerBase}/address/${PARANO1DX_BASE_SEPOLIA.verifierAddress}`,
-  };
 }

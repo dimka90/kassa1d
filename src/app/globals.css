@@ -978,7 +978,7 @@ textarea.app-input {
   padding: var(--space-2xs) var(--space-sm);
   border-radius: var(--radius-pill);
   border-color: var(--color-rule);
-  background: var(--color-paper-2);
+  background: var(--color-paper);
 }
 
 .kassa-select-menu {

@@ -15,10 +15,10 @@
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Soft Warm Alabaster Surfaces (gentle on the eyes, zero harsh blue glare) */
-  --color-paper: oklch(98.4% 0.006 82);
-  --color-paper-2: oklch(95.6% 0.010 82);
-  --color-paper-3: oklch(92.4% 0.013 82);
+  /* Soft Warm Alabaster Surfaces (gentle on the eyes, zero harsh glare) */
+  --color-paper: oklch(98.6% 0.004 82);
+  --color-paper-2: oklch(96.8% 0.004 82);
+  --color-paper-3: oklch(93.8% 0.007 82);
   --color-shade: oklch(11.5% 0.008 260);
 
   /* Deep Obsidian Ink on Light */

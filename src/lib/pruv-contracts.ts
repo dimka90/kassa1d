@@ -341,6 +341,8 @@ function buildCliWorkflow(templateId: PruvTemplateId): string[] {
   ];
 }
 
+const pruvCompileCache = new Map<string, PruvCompileResult>();
+
 export async function compileAndVerifyPruvContract(
   templateId: PruvTemplateId,
   rawParams: Record<string, unknown> = {}
@@ -349,6 +351,10 @@ export async function compileAndVerifyPruvContract(
   if (!meta) throw new Error(`Unknown Pruv template: ${templateId}`);
 
   const params = validateAndNormalizeParams(meta, rawParams);
+  const cacheKey = `${templateId}:${JSON.stringify(params)}`;
+  const cached = pruvCompileCache.get(cacheKey);
+  if (cached) return cached;
+
   const bundled = readBundledPruvArtifacts(templateId);
   const pruvBin = findPruvBinary();
 
@@ -386,7 +392,7 @@ export async function compileAndVerifyPruvContract(
         .update(JSON.stringify(compiledProgram))
         .digest('hex');
 
-      return {
+      const result: PruvCompileResult = {
         templateId,
         contractName: meta.contractName,
         verificationMode: 'live-pruv-z3',
@@ -401,6 +407,12 @@ export async function compileAndVerifyPruvContract(
         artifactDigest: digest,
         cliWorkflow: buildCliWorkflow(templateId),
       };
+      if (pruvCompileCache.size >= 32) {
+        const oldest = pruvCompileCache.keys().next().value;
+        if (oldest) pruvCompileCache.delete(oldest);
+      }
+      pruvCompileCache.set(cacheKey, result);
+      return result;
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
